@@ -4,8 +4,8 @@ import { runAll } from "./providers";
 
 const all = await runAll();
 const short = (r: (typeof all)[number]) => ({ ...r, error: r.error ? r.error.slice(0, 80) : undefined });
-const priv = all.filter((r) => r.group === "Fleet").map(short);
-const pub = all.filter((r) => r.group !== "Fleet").map(short);
+const priv = all.filter((r) => ["Fleet", "Code", "Hosting"].includes(r.group)).map(short);
+const pub = all.filter((r) => !["Fleet", "Code", "Hosting"].includes(r.group)).map(short);
 writeFileSync("site/data.json", JSON.stringify({ generatedAt: new Date().toISOString(), results: pub }, null, 1));
 
 const pass = process.env.MONITOR_PASSCODE;

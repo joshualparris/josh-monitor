@@ -22,7 +22,7 @@ h1{margin:8px 0 2px}h2{font-size:12px;letter-spacing:.12em;text-transform:upperc
 <div id="out"></div><div id="priv"></div></main>
 <script>
 const L={ok:"OK",warn:"Attention",down:"Down",unconfigured:"Not configured"};
-const G=["Fleet","Environment","AI","Voice","Maps","Edge"];
+const G=["Health","Environment","AI","Voice","Maps","Edge"];
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 fetch("data.json?"+Date.now()).then(r=>r.json()).then(d=>{
  const n={};d.results.forEach(r=>n[r.status]=(n[r.status]||0)+1);
@@ -62,8 +62,8 @@ async function unlock(pw,enc){const km=await crypto.subtle.importKey("raw",new T
  return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:"AES-GCM",iv:b64(enc.iv)},key,b64(enc.data))))}
 fetch("private.json?"+Date.now()).then(r=>r.json()).then(enc=>{
  const el=document.getElementById("priv");
- el.innerHTML=`<h2>Fleet (passcode)</h2><div class="card lock"><input id="pw" type="password" placeholder="Passcode" autocomplete="current-password"> <button id="go">Unlock</button> <span class="sub" id="pm"></span></div>`;
+ el.innerHTML=`<h2>Fleet, code &amp; hosting (passcode)</h2><div class="card lock"><input id="pw" type="password" placeholder="Passcode" autocomplete="current-password"> <button id="go">Unlock</button> <span class="sub" id="pm"></span></div>`;
  document.getElementById("go").onclick=async()=>{try{const r=await unlock(document.getElementById("pw").value,enc);
-  el.innerHTML="<h2>Fleet</h2><div class='grid'>"+r.map(x=>`<div class="card"><div class="top"><span>${esc(x.name)}</span><span class="st"><span class="dot ${x.status}"></span>${L[x.status]}</span></div><div class="sub">${esc(x.summary)}</div>`+x.metrics.map(m=>`<div><div class="row"><span>${esc(m.label)}</span><span>${esc(m.value)}</span></div>${m.pct!=null?`<div class="bar"><i style="width:${Math.max(0,Math.min(100,m.pct))}%"></i></div>`:""}</div>`).join("")+"</div>").join("")+"</div>"}
+  el.innerHTML=""+["Fleet","Code","Hosting"].map(g=>"<h2>"+g+"</h2><div class='grid'>"+r.filter(x=>x.group===g).map(x=>`<div class="card"><div class="top"><span>${esc(x.name)}</span><span class="st"><span class="dot ${x.status}"></span>${L[x.status]}</span></div><div class="sub">${esc(x.summary)}</div>`+x.metrics.map(m=>`<div><div class="row"><span>${esc(m.label)}</span><span>${esc(m.value)}</span></div>${m.pct!=null?`<div class="bar"><i style="width:${Math.max(0,Math.min(100,m.pct))}%"></i></div>`:""}</div>`).join("")+"</div>").join("")+"</div>").join("")}
   catch{document.getElementById("pm").textContent="Wrong passcode"}}}).catch(()=>{});
 </script></body></html>

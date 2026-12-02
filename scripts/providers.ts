@@ -16,7 +16,7 @@ export interface Metric {
 export interface ProbeResult {
   id: string;
   name: string;
-  group: "Fleet" | "AI" | "Voice" | "Maps" | "Edge" | "Environment";
+  group: "Fleet" | "Code" | "Hosting" | "Health" | "AI" | "Voice" | "Maps" | "Edge" | "Environment";
   status: Status;
   summary: string;
   metrics: Metric[];
@@ -88,6 +88,9 @@ export function action1() {
     const online = items.filter((e) => String(e.status ?? "").toLowerCase() === "connected").length;
     const reboot = items.filter((e) => String(e.reboot_required ?? "").toLowerCase() === "yes").length;
     const needsUpdates = items.filter((e) => /missing|pending|available/i.test(String(e.update_status ?? ""))).length;
+    const seenMs = (e: any) => { const m = String(e.last_seen ?? "").match(/(\d{4})-(\d\d)-(\d\d)_(\d\d)-(\d\d)-(\d\d)/); return m ? Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]) : 0; };
+    const stale7 = items.filter((e) => Date.now() - seenMs(e) > 7 * 864e5).length;
+    const onlineNames = items.filter((e) => String(e.status ?? "").toLowerCase() === "connected").map((e) => e.name).join(", ");
     const vulns: any[] = vuln?.res.ok ? vuln.body?.items ?? [] : [];
     const critical = vulns.filter((v) => Number(v.cvss_score) >= 9).length;
     const kev = vulns.filter((v) => String(v.cisa_kev).toLowerCase() === "yes").length;
@@ -96,6 +99,8 @@ export function action1() {
       { label: "Online", value: `${online}/${total}`, pct: total ? (online / total) * 100 : 0 },
       { label: "Reboot required", value: reboot },
       { label: "Endpoints needing updates", value: needsUpdates },
+      { label: "Not seen for 7+ days", value: stale7 },
+      { label: "Online now", value: onlineNames || "none" },
     ];
     if (vuln?.res.ok) {
       const n = Number(vuln.body?.total_items ?? vulns.length);
@@ -346,9 +351,133 @@ export function cloudflare() {
   });
 }
 
+
+/* ---------------- Fire, air, health pipeline ---------------- */
+
+export function bushfire() {
+  return run({ id: "fire", name: "NSW fire (Narromine)", group: "Environment" }, [], async () => {
+    const [inc, fdr] = await Promise.all([
+      getJson("https://www.rfs.nsw.gov.au/feeds/majorIncidents.json"),
+      fetch("https://www.rfs.nsw.gov.au/feeds/fdrToban.xml", { cache: "no-store", signal: AbortSignal.timeout(TIMEOUT_MS) }).then((r) => r.text()),
+    ]);
+    const feats: any[] = inc.body?.features ?? [];
+    const hav = (la: number, lo: number) => { const r = Math.PI / 180, dLa = (la - NARROMINE.lat) * r, dLo = (lo - NARROMINE.lng) * r; const a = Math.sin(dLa / 2) ** 2 + Math.cos(NARROMINE.lat * r) * Math.cos(la * r) * Math.sin(dLo / 2) ** 2; return 12742 * Math.asin(Math.sqrt(a)); };
+    const pts = (g: any): [number, number] | null => { const c = g?.type === "Point" ? g.coordinates : g?.geometries?.find((x: any) => x.type === "Point")?.coordinates; return c ? [c[1], c[0]] : null; };
+    const dists = feats.map((f) => { const p = pts(f.geometry); return p ? hav(p[0], p[1]) : Infinity; });
+    const near = Math.min(...dists, Infinity);
+    const district = fdr.split("<District>").find((d) => /Narromine/.test(d)) ?? "";
+    const tag = (n: string) => district.match(new RegExp(`<${n}>([^<]*)</${n}>`))?.[1] ?? "n/a";
+    const today = tag("DangerLevelToday"), ban = tag("FireBanToday");
+    const severe = /SEVERE|EXTREME|CATASTROPHIC/i.test(today) || /yes/i.test(ban);
+    const nearby = near < 100;
+    return {
+      status: (severe || nearby ? "warn" : "ok") as Status,
+      summary: `Fire danger ${today}${/yes/i.test(ban) ? ", total fire ban" : ""}`,
+      metrics: [
+        { label: "Fire danger today", value: today },
+        { label: "Tomorrow", value: tag("DangerLevelTomorrow") },
+        { label: "Total fire ban today", value: ban },
+        { label: "Major incidents in NSW", value: feats.length },
+        { label: "Nearest incident", value: Number.isFinite(near) ? `${Math.round(near)} km` : "n/a" },
+      ],
+    };
+  });
+}
+
+export function airQuality() {
+  return run({ id: "air", name: "Narromine air quality", group: "Environment" }, [], async () => {
+    const { res, body } = await getJson(`https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${NARROMINE.lat}&longitude=${NARROMINE.lng}&current=us_aqi,pm2_5,pm10,dust`);
+    if (!res.ok) return bad(res.status, "Open-Meteo AQ");
+    const c = body.current;
+    const aqi = Number(c.us_aqi);
+    return {
+      status: (aqi > 100 ? "warn" : "ok") as Status,
+      summary: `US AQI ${aqi} (${aqi <= 50 ? "good" : aqi <= 100 ? "moderate" : "unhealthy"})`,
+      metrics: [{ label: "US AQI", value: aqi, pct: Math.min(100, aqi / 3) }, { label: "PM2.5", value: `${c.pm2_5} µg/m³` }, { label: "PM10", value: `${c.pm10} µg/m³` }, { label: "Dust", value: `${c.dust} µg/m³` }],
+    };
+  });
+}
+
+export function healthPipeline() {
+  return run({ id: "healthfeed", name: "Fitbit sync pipeline", group: "Health" }, [], async () => {
+    const { res, body } = await getJson("https://raw.githubusercontent.com/Parris-Tech-Services/DadlanControlCentre/data/fitbit/latest.json");
+    if (!res.ok) return bad(res.status, "Feed");
+    const ageH = (Date.now() - new Date(body.published_at_utc).getTime()) / 36e5;
+    const days: any[] = body.days ?? [];
+    const lastSleep = [...days].reverse().find((d) => d.sleep_minutes != null);
+    const errs = Object.keys(body.errors ?? {}).length;
+    return {
+      status: (ageH > 24 ? "down" : ageH > 6 ? "warn" : "ok") as Status,
+      summary: ageH > 6 ? `Stale: last sync ${ageH.toFixed(0)} h ago (reconnect Google?)` : `Synced ${ageH.toFixed(1)} h ago`,
+      metrics: [
+        { label: "Feed age", value: `${ageH.toFixed(1)} h` },
+        { label: "Days in feed", value: days.length },
+        { label: "Last sleep recorded", value: lastSleep?.date ?? "none" },
+        { label: "Metrics Google refused", value: errs },
+      ],
+    };
+  });
+}
+
+/* ---------------- GitHub / Vercel ---------------- */
+
+export function github() {
+  return run({ id: "github", name: "GitHub CI & alerts", group: "Code" }, ["MONITOR_GH_TOKEN"], async () => {
+    const h = { authorization: `Bearer ${process.env.MONITOR_GH_TOKEN}`, accept: "application/vnd.github+json" };
+    const repos = await getJson("https://api.github.com/user/repos?per_page=100&affiliation=owner,organization_member&sort=pushed", { headers: h });
+    if (!repos.res.ok) return bad(repos.res.status, "Repos");
+    const list: any[] = (repos.body as any).slice(0, 40).filter((r: any) => !r.archived);
+    const rows = await Promise.all(list.map(async (r) => {
+      const [run, al] = await Promise.all([
+        getJson(`https://api.github.com/repos/${r.full_name}/actions/runs?per_page=1&branch=${r.default_branch}&status=completed`, { headers: h }).catch(() => null),
+        getJson(`https://api.github.com/repos/${r.full_name}/dependabot/alerts?state=open&per_page=100`, { headers: h }).catch(() => null),
+      ]);
+      const last = run?.body?.workflow_runs?.[0];
+      const alerts: any[] = Array.isArray(al?.body) ? (al!.body as any) : [];
+      return { name: r.full_name as string, failing: last?.conclusion === "failure", crit: alerts.filter((a) => a.security_advisory?.severity === "critical").length, high: alerts.filter((a) => a.security_advisory?.severity === "high").length };
+    }));
+    const failing = rows.filter((r) => r.failing);
+    const crit = rows.reduce((n, r) => n + r.crit, 0), high = rows.reduce((n, r) => n + r.high, 0);
+    return {
+      status: (failing.length || crit ? "warn" : "ok") as Status,
+      summary: `${failing.length} repos with failing CI · ${crit} critical / ${high} high alerts`,
+      metrics: [
+        { label: "Repos checked", value: rows.length },
+        { label: "Failing CI (default branch)", value: failing.length ? failing.slice(0, 6).map((r) => r.name.split("/")[1]).join(", ") : "none" },
+        { label: "Critical Dependabot alerts", value: crit },
+        { label: "High Dependabot alerts", value: high },
+      ],
+    };
+  });
+}
+
+export function vercel() {
+  return run({ id: "vercel", name: "Vercel deployments", group: "Hosting" }, ["MONITOR_VERCEL_TOKEN"], async () => {
+    const h = { authorization: `Bearer ${process.env.MONITOR_VERCEL_TOKEN}` };
+    const team = process.env.MONITOR_VERCEL_TEAM ? `&teamId=${process.env.MONITOR_VERCEL_TEAM}` : "";
+    const { res, body } = await getJson(`https://api.vercel.com/v9/projects?limit=100${team}`, { headers: h });
+    if (!res.ok) return bad(res.status, "Projects");
+    const projects: any[] = body.projects ?? [];
+    const prod = projects.map((p) => ({ name: p.name as string, state: p.targets?.production?.readyState as string | undefined, paused: Boolean(p.paused) }));
+    const failing = prod.filter((p) => p.state === "ERROR" || p.state === "CANCELED");
+    const blocked = prod.filter((p) => p.state === "BLOCKED" || p.state === "QUEUED");
+    return {
+      status: (failing.length ? "warn" : "ok") as Status,
+      summary: `${projects.length} projects · ${failing.length} failing prod · ${blocked.length} blocked`,
+      metrics: [
+        { label: "Projects", value: projects.length },
+        { label: "Live (READY)", value: prod.filter((p) => p.state === "READY").length },
+        { label: "Failed / cancelled", value: failing.length ? failing.slice(0, 6).map((p) => p.name).join(", ") : "none" },
+        { label: "Blocked / queued", value: blocked.length ? blocked.slice(0, 6).map((p) => p.name).join(", ") : "none" },
+        { label: "Paused", value: prod.filter((p) => p.paused).length },
+      ],
+    };
+  });
+}
+
 export async function runAll(): Promise<ProbeResult[]> {
   return Promise.all([
-    action1(), weather(), waterNsw(), openRouter(), deepSeek(), groqPool(),
+    action1(), github(), vercel(), healthPipeline(), bushfire(), airQuality(), weather(), waterNsw(), openRouter(), deepSeek(), groqPool(),
     elevenLabs(), cartesia(), streetView(), mapillary(), cloudflare(),
   ]);
 }
