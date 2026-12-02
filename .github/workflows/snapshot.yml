@@ -22,6 +22,7 @@ jobs:
       MAPILLARY_ACCESS_TOKEN: ${{ secrets.MAPILLARY_ACCESS_TOKEN }}
       ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
       GROQ_API_KEYS: ${{ secrets.GROQ_API_KEYS }}
+      MONITOR_PASSCODE: ${{ secrets.MONITOR_PASSCODE }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

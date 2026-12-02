@@ -13,8 +13,13 @@ h1{margin:8px 0 2px}h2{font-size:12px;letter-spacing:.12em;text-transform:upperc
 .ok{background:#10b981}.warn{background:#f59e0b}.down{background:#ef4444}.unconfigured{background:#94a3b8}
 .row{display:flex;justify-content:space-between;margin-top:8px;font-size:14px}.row span:first-child{color:var(--mut)}
 .bar{height:5px;background:var(--line);border-radius:3px;margin-top:3px}.bar i{display:block;height:100%;background:var(--bar);border-radius:3px}
+.hl input{width:70px;padding:4px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--fg)}
+.hl button{margin:8px 6px 0 0;padding:6px 10px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--fg);cursor:pointer}
+.lock input{padding:6px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--fg)}
 </style></head><body><main>
-<h1>Josh Monitor</h1><p class="sub" id="meta">Loading…</p><div id="out"></div></main>
+<h1>Josh Monitor</h1><p class="sub" id="meta">Loading…</p>
+<h2>My health (stored only in this browser)</h2><div class="card hl" id="hl"></div>
+<div id="out"></div><div id="priv"></div></main>
 <script>
 const L={ok:"OK",warn:"Attention",down:"Down",unconfigured:"Not configured"};
 const G=["Fleet","Environment","AI","Voice","Maps","Edge"];
@@ -26,4 +31,36 @@ fetch("data.json?"+Date.now()).then(r=>r.json()).then(d=>{
   return `<h2>${g}</h2><div class="grid">`+rs.map(r=>`<div class="card"><div class="top"><span>${esc(r.name)}</span><span class="st"><span class="dot ${r.status}"></span>${L[r.status]}</span></div><div class="sub">${esc(r.summary)}</div>`+
   r.metrics.map(m=>`<div><div class="row"><span>${esc(m.label)}</span><span>${esc(m.value)}</span></div>${m.pct!=null?`<div class="bar"><i style="width:${Math.max(0,Math.min(100,m.pct))}%"></i></div>`:""}</div>`).join("")+`</div>`).join("")+`</div>`}).join("");
 }).catch(e=>document.getElementById("meta").textContent="Could not load data: "+e);
+
+// ---- health: localStorage only, never sent anywhere ----
+const K="josh-health-v1",today=()=>new Date().toLocaleDateString("en-CA");
+const load=()=>{try{return JSON.parse(localStorage.getItem(K))||{}}catch{return{}}};
+const save=d=>{try{localStorage.setItem(K,JSON.stringify(d))}catch{}};
+function renderHealth(){const d=load(),t=d[today()]||{};
+ const days=Object.keys(d).sort().slice(-7);
+ const avg=k=>{const v=days.map(x=>d[x][k]).filter(n=>typeof n==="number");return v.length?(v.reduce((a,b)=>a+b,0)/v.length).toFixed(1):"–"};
+ document.getElementById("hl").innerHTML=
+ `<div class="row"><span>Sleep last night (h)</span><span><input id="h_sleep" type="number" step="0.25" min="0" max="24" value="${t.sleep??""}"></span></div>
+  <div class="row"><span>Water today (glasses)</span><span><button id="w-" aria-label="less water">−</button><b id="wv">${t.water??0}</b><button id="w+" aria-label="more water">+</button></span></div>
+  <div class="row"><span>Movement today (min)</span><span><input id="h_move" type="number" min="0" max="1440" value="${t.move??""}"></span></div>
+  <div class="row"><span>7-day average</span><span>sleep ${avg("sleep")} h · water ${avg("water")} · move ${avg("move")} min</span></div>
+  <div class="sub" style="margin-top:8px;font-size:12px">Saved on this device only; it is not uploaded or published.</div>`;
+ const upd=(k,v)=>{const d=load();d[today()]={...(d[today()]||{}),[k]:v};save(d);renderHealth()};
+ const num=id=>{const v=parseFloat(document.getElementById(id).value);return Number.isFinite(v)?v:undefined};
+ document.getElementById("h_sleep").onchange=()=>upd("sleep",num("h_sleep"));
+ document.getElementById("h_move").onchange=()=>upd("move",num("h_move"));
+ document.getElementById("w+").onclick=()=>upd("water",(t.water||0)+1);
+ document.getElementById("w-").onclick=()=>upd("water",Math.max(0,(t.water||0)-1));}
+renderHealth();
+// ---- passcode-gated private panel (AES-GCM, key from passcode via PBKDF2) ----
+const b64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+async function unlock(pw,enc){const km=await crypto.subtle.importKey("raw",new TextEncoder().encode(pw),"PBKDF2",false,["deriveKey"]);
+ const key=await crypto.subtle.deriveKey({name:"PBKDF2",salt:b64(enc.salt),iterations:600000,hash:"SHA-256"},km,{name:"AES-GCM",length:256},false,["decrypt"]);
+ return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:"AES-GCM",iv:b64(enc.iv)},key,b64(enc.data))))}
+fetch("private.json?"+Date.now()).then(r=>r.json()).then(enc=>{
+ const el=document.getElementById("priv");
+ el.innerHTML=`<h2>Fleet (passcode)</h2><div class="card lock"><input id="pw" type="password" placeholder="Passcode" autocomplete="current-password"> <button id="go">Unlock</button> <span class="sub" id="pm"></span></div>`;
+ document.getElementById("go").onclick=async()=>{try{const r=await unlock(document.getElementById("pw").value,enc);
+  el.innerHTML="<h2>Fleet</h2><div class='grid'>"+r.map(x=>`<div class="card"><div class="top"><span>${esc(x.name)}</span><span class="st"><span class="dot ${x.status}"></span>${L[x.status]}</span></div><div class="sub">${esc(x.summary)}</div>`+x.metrics.map(m=>`<div><div class="row"><span>${esc(m.label)}</span><span>${esc(m.value)}</span></div>${m.pct!=null?`<div class="bar"><i style="width:${Math.max(0,Math.min(100,m.pct))}%"></i></div>`:""}</div>`).join("")+"</div>").join("")+"</div>"}
+  catch{document.getElementById("pm").textContent="Wrong passcode"}}}).catch(()=>{});
 </script></body></html>
