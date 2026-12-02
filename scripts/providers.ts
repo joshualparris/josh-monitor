@@ -434,7 +434,7 @@ export function github() {
       ]);
       const last = run?.body?.workflow_runs?.[0];
       const alerts: any[] = Array.isArray(al?.body) ? (al!.body as any) : [];
-      return { name: r.full_name as string, failing: last?.conclusion === "failure", crit: alerts.filter((a) => a.security_advisory?.severity === "critical").length, high: alerts.filter((a) => a.security_advisory?.severity === "high").length };
+      return { name: r.full_name as string, failing: last?.conclusion === "failure" && Date.now() - new Date(last.created_at).getTime() < 14 * 864e5, crit: alerts.filter((a) => a.security_advisory?.severity === "critical").length, high: alerts.filter((a) => a.security_advisory?.severity === "high").length };
     }));
     const failing = rows.filter((r) => r.failing);
     const crit = rows.reduce((n, r) => n + r.crit, 0), high = rows.reduce((n, r) => n + r.high, 0);
@@ -558,6 +558,39 @@ export function spotify() {
   });
 }
 
+
+/* ---------------- Late-night activity (bedtime proxy), private ---------------- */
+
+export function nightActivity() {
+  return run({ id: "nightwork", name: "Late-night coding (bedtime proxy)", group: "Personal" }, ["MONITOR_GH_TOKEN"], async () => {
+    const h = { authorization: `Bearer ${process.env.MONITOR_GH_TOKEN}`, accept: "application/vnd.github+json" };
+    const me = await getJson("https://api.github.com/user", { headers: h });
+    const login = (me.body as any)?.login;
+    if (!login) return bad(me.res.status, "User");
+    const pages = await Promise.all([1, 2, 3].map((n) => getJson(`https://api.github.com/users/${login}/events?per_page=100&page=${n}`, { headers: h })));
+    const events: any[] = pages.flatMap((p) => (Array.isArray(p.body) ? (p.body as any) : [])).filter((e) => e.type === "PushEvent");
+    const fmt = new Intl.DateTimeFormat("en-AU", { timeZone: "Australia/Sydney", hour: "numeric", minute: "2-digit", hour12: false, day: "2-digit", month: "2-digit", year: "numeric" });
+    const parts = (iso: string) => Object.fromEntries(fmt.formatToParts(new Date(iso)).map((x) => [x.type, x.value]));
+    const rows = events.map((e) => { const q = parts(e.created_at); return { day: `${q.year}-${q.month}-${q.day}`, hour: Number(q.hour) % 24, min: Number(q.minute), at: e.created_at as string }; });
+    const cutoff = Date.now() - 14 * 864e5;
+    const recent = rows.filter((r) => new Date(r.at).getTime() > cutoff);
+    const late = recent.filter((r) => r.hour >= 22 || r.hour < 4);
+    const byDay = new Map<string, number>();
+    for (const r of recent) { const mins = (r.hour < 4 ? r.hour + 24 : r.hour) * 60 + r.min; if (r.hour >= 12 || r.hour < 4) byDay.set(r.day, Math.max(byDay.get(r.day) ?? 0, mins)); }
+    const lastNights = [...byDay.entries()].sort().slice(-5).map(([d, m]) => `${d.slice(5)} ${String(Math.floor(m / 60) % 24).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`);
+    const pct = recent.length ? Math.round((late.length / recent.length) * 100) : 0;
+    return {
+      status: "ok" as Status,
+      summary: `${pct}% of pushes after 10pm (last 14 days, ${recent.length} pushes)`,
+      metrics: [
+        { label: "Pushes after 10pm (14 d)", value: `${pct}%`, pct },
+        { label: "Latest push each evening", value: lastNights.join(" · ") || "no data" },
+        { label: "Pushes analysed", value: recent.length },
+      ],
+    };
+  });
+}
+
 /** Cards that need a paid plan or are on hold. Probe code is kept; remove an id from here to bring it back. */
 const HIDDEN = new Set(["deepseek", "streetview", "strava", "spotify"]);
 
@@ -567,7 +600,7 @@ export async function runAll(): Promise<ProbeResult[]> {
 
 async function runAllProbes(): Promise<ProbeResult[]> {
   return Promise.all([
-    action1(), github(), vercel(), strava(), withings(), spotify(), healthPipeline(), bushfire(), airQuality(), weather(), waterNsw(), openRouter(), deepSeek(), groqPool(),
+    action1(), github(), vercel(), strava(), withings(), spotify(), nightActivity(), healthPipeline(), bushfire(), airQuality(), weather(), waterNsw(), openRouter(), deepSeek(), groqPool(),
     elevenLabs(), cartesia(), streetView(), mapillary(), cloudflare(),
   ]);
 }

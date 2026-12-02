@@ -9,6 +9,24 @@ const priv = all.filter((r) => ["Fleet", "Code", "Hosting", "Personal"].includes
 const pub = all.filter((r) => !["Fleet", "Code", "Hosting", "Personal"].includes(r.group)).map(short);
 writeFileSync("site/data.json", JSON.stringify({ generatedAt: new Date().toISOString(), results: pub }, null, 1));
 
+// Rolling history of the public numeric readings (one point per hour, last ~60 days).
+try {
+  const prev = await fetch("https://joshualparris.github.io/josh-monitor/history.json", { cache: "no-store" }).then((r) => (r.ok ? r.json() : { points: [] })).catch(() => ({ points: [] }));
+  const points: any[] = Array.isArray(prev.points) ? prev.points : [];
+  const last = points[points.length - 1];
+  if (!last || Date.now() - new Date(last.t).getTime() > 55 * 60_000) {
+    const num = (v: unknown) => { const n = parseFloat(String(v).replace(/[^0-9.\-]/g, "")); return Number.isFinite(n) ? n : null; };
+    const pick = (id: string, label: string) => num(pub.find((r) => r.id === id)?.metrics.find((m) => m.label === label)?.value);
+    points.push({
+      t: new Date().toISOString(),
+      temp_c: pick("weather", "Temperature"), humidity: pick("weather", "Humidity"), aqi: pick("air", "US AQI"),
+      burrendong_pct: pick("waternsw", "Burrendong"), windamere_pct: pick("waternsw", "Windamere"),
+      openrouter_left: pick("openrouter", "Remaining"), fire_incidents: pick("fire", "Major incidents in NSW"),
+    });
+  }
+  writeFileSync("site/history.json", JSON.stringify({ points: points.slice(-1500) }));
+} catch (e) { console.warn("history not updated"); }
+
 const pass = process.env.MONITOR_PASSCODE;
 if (!pass) throw new Error("MONITOR_PASSCODE not set");
 const salt = c.getRandomValues(new Uint8Array(16)), iv = c.getRandomValues(new Uint8Array(12));

@@ -19,7 +19,7 @@ h1{margin:8px 0 2px}h2{font-size:12px;letter-spacing:.12em;text-transform:upperc
 </style></head><body><main>
 <h1>Josh Monitor</h1><p class="sub" id="meta">Loading…</p>
 <h2>My health (Fitbit, automatic)</h2><div class="card hl" id="hl"></div>
-<div id="out"></div><div id="priv"></div></main>
+<div id="trends"></div><div id="out"></div><div id="priv"></div></main>
 <script>
 const L={ok:"OK",warn:"Attention",down:"Down",unconfigured:"Not configured"};
 const G=["Health","Environment","AI","Voice","Maps","Edge"];
@@ -66,4 +66,10 @@ fetch("private.json?"+Date.now()).then(r=>r.json()).then(enc=>{
  document.getElementById("go").onclick=async()=>{try{const r=await unlock(document.getElementById("pw").value,enc);
   el.innerHTML=""+["Fleet","Code","Hosting","Personal"].map(g=>"<h2>"+g+"</h2><div class='grid'>"+r.filter(x=>x.group===g).map(x=>`<div class="card"><div class="top"><span>${esc(x.name)}</span><span class="st"><span class="dot ${x.status}"></span>${L[x.status]}</span></div><div class="sub">${esc(x.summary)}</div>`+x.metrics.map(m=>`<div><div class="row"><span>${esc(m.label)}</span><span>${esc(m.value)}</span></div>${m.pct!=null?`<div class="bar"><i style="width:${Math.max(0,Math.min(100,m.pct))}%"></i></div>`:""}</div>`).join("")+"</div>").join("")+"</div>").join("")}
   catch{document.getElementById("pm").textContent="Wrong passcode"}}}).catch(()=>{});
+// ---- trends from history.json (hourly points kept by the snapshot job) ----
+fetch("history.json?"+Date.now()).then(r=>r.json()).then(h=>{const pts=h.points||[];if(pts.length<3)return;
+ const defs=[["temp_c","Temperature °C"],["aqi","Air quality (US AQI)"],["burrendong_pct","Burrendong dam %"],["windamere_pct","Windamere dam %"],["openrouter_left","OpenRouter credit left $"]];
+ const cards=defs.map(([k,l])=>{const v=pts.map(p=>p[k]);const x=v.filter(n=>n!=null);if(x.length<3)return"";const cur=x[x.length-1];
+  return `<div class="card"><div class="top"><span>${l}</span><span class="st">${cur}</span></div>${spark(v,240,40)}<div class="sub" style="font-size:12px">${x.length} readings, since ${new Date(pts[0].t).toLocaleDateString()}</div></div>`}).join("");
+ if(cards)document.getElementById("trends").innerHTML='<h2>Trends</h2><div class="grid">'+cards+'</div>';}).catch(()=>{});
 </script></body></html>
