@@ -537,6 +537,7 @@ export function spotify() {
       getJson("https://api.spotify.com/v1/me/player/recently-played?limit=50", { headers: h }),
       getJson("https://api.spotify.com/v1/me/top/artists?limit=3&time_range=short_term", { headers: h }),
     ]);
+    if (recent.res.status === 403 && /premium/i.test(JSON.stringify(recent.body))) return { status: "warn" as Status, summary: "Connected, but Spotify needs Premium on the account for developer apps", metrics: [{ label: "Credentials", value: "valid" }, { label: "Blocked by", value: "Spotify Premium requirement" }] };
     if (!recent.res.ok) return bad(recent.res.status, "Recently played");
     const items: any[] = (recent.body as any).items ?? [];
     const dayAgo = Date.now() - 864e5;
