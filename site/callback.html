@@ -1,0 +1,4 @@
+<!doctype html><meta charset="utf-8"><title>Authorised</title>
+<body style="font:16px system-ui;padding:24px"><h1>Authorisation received</h1><p>Copy this code back to Claude (single use, expires in about 30 seconds):</p>
+<pre id="c" style="font-size:18px;word-break:break-all"></pre>
+<script>const p=new URLSearchParams(location.search);document.getElementById("c").textContent=p.get("code")||p.get("error")||"no code in URL";history.replaceState(null,"",location.pathname)</script></body>
