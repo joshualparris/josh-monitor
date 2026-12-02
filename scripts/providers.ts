@@ -521,9 +521,43 @@ export function withings() {
   });
 }
 
+export function spotify() {
+  return run({ id: "spotify", name: "Spotify (listening)", group: "Personal" }, ["SPOTIFY_CLIENT_ID", "SPOTIFY_CLIENT_SECRET", "SPOTIFY_REFRESH_TOKEN"], async () => {
+    const basic = Buffer.from(`${process.env.SPOTIFY_CLIENT_ID}:${process.env.SPOTIFY_CLIENT_SECRET}`).toString("base64");
+    const tok = await getJson("https://accounts.spotify.com/api/token", {
+      method: "POST",
+      headers: { authorization: `Basic ${basic}`, "content-type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ grant_type: "refresh_token", refresh_token: process.env.SPOTIFY_REFRESH_TOKEN! }),
+    });
+    const access = tok.body?.access_token;
+    if (tok.body?.refresh_token && tok.body.refresh_token !== process.env.SPOTIFY_REFRESH_TOKEN) rotated.SPOTIFY_REFRESH_TOKEN = tok.body.refresh_token;
+    if (!access) return bad(tok.res.status, "Token");
+    const h = { authorization: `Bearer ${access}` };
+    const [recent, top] = await Promise.all([
+      getJson("https://api.spotify.com/v1/me/player/recently-played?limit=50", { headers: h }),
+      getJson("https://api.spotify.com/v1/me/top/artists?limit=3&time_range=short_term", { headers: h }),
+    ]);
+    if (!recent.res.ok) return bad(recent.res.status, "Recently played");
+    const items: any[] = (recent.body as any).items ?? [];
+    const dayAgo = Date.now() - 864e5;
+    const last24 = items.filter((i) => new Date(i.played_at).getTime() > dayAgo).length;
+    const last = items[0];
+    const artists = ((top.body as any)?.items ?? []).map((a: any) => a.name).join(", ");
+    return {
+      status: "ok" as Status,
+      summary: `${last24} tracks in the last 24 h`,
+      metrics: [
+        { label: "Tracks (last 24 h)", value: last24 },
+        { label: "Last played", value: last ? `${last.track.name} – ${last.track.artists[0]?.name}` : "none" },
+        { label: "Top artists (4 weeks)", value: artists || "n/a" },
+      ],
+    };
+  });
+}
+
 export async function runAll(): Promise<ProbeResult[]> {
   return Promise.all([
-    action1(), github(), vercel(), strava(), withings(), healthPipeline(), bushfire(), airQuality(), weather(), waterNsw(), openRouter(), deepSeek(), groqPool(),
+    action1(), github(), vercel(), strava(), withings(), spotify(), healthPipeline(), bushfire(), airQuality(), weather(), waterNsw(), openRouter(), deepSeek(), groqPool(),
     elevenLabs(), cartesia(), streetView(), mapillary(), cloudflare(),
   ]);
 }
