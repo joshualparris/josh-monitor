@@ -457,10 +457,12 @@ export function vercel() {
     const team = process.env.MONITOR_VERCEL_TEAM ? `&teamId=${process.env.MONITOR_VERCEL_TEAM}` : "";
     const { res, body } = await getJson(`https://api.vercel.com/v9/projects?limit=100${team}`, { headers: h });
     if (!res.ok) return bad(res.status, "Projects");
-    const projects: any[] = body.projects ?? [];
+    // Parked on purpose (paused, or blocked by the daily deploy limit): not shown as problems.
+    const IGNORE = new Set((process.env.MONITOR_VERCEL_IGNORE ?? "ewaste,josh-hub,joshhub,josh-hub-96no").split(",").map((x) => x.trim()));
+    const projects: any[] = (body.projects ?? []).filter((p: any) => !IGNORE.has(p.name) && !p.paused);
     const prod = projects.map((p) => ({ name: p.name as string, state: p.targets?.production?.readyState as string | undefined, paused: Boolean(p.paused) }));
-    const failing = prod.filter((p) => p.state === "ERROR" || p.state === "CANCELED");
-    const blocked = prod.filter((p) => p.state === "BLOCKED" || p.state === "QUEUED");
+    const failing = prod.filter((p) => p.state === "ERROR");
+    const blocked = prod.filter((p) => p.state === "BLOCKED");
     return {
       status: (failing.length ? "warn" : "ok") as Status,
       summary: `${projects.length} projects · ${failing.length} failing prod · ${blocked.length} blocked`,
@@ -556,7 +558,14 @@ export function spotify() {
   });
 }
 
+/** Cards that need a paid plan or are on hold. Probe code is kept; remove an id from here to bring it back. */
+const HIDDEN = new Set(["deepseek", "streetview", "strava", "spotify"]);
+
 export async function runAll(): Promise<ProbeResult[]> {
+  return (await runAllProbes()).filter((r) => !HIDDEN.has(r.id));
+}
+
+async function runAllProbes(): Promise<ProbeResult[]> {
   return Promise.all([
     action1(), github(), vercel(), strava(), withings(), spotify(), healthPipeline(), bushfire(), airQuality(), weather(), waterNsw(), openRouter(), deepSeek(), groqPool(),
     elevenLabs(), cartesia(), streetView(), mapillary(), cloudflare(),
