@@ -18,7 +18,7 @@ h1{margin:8px 0 2px}h2{font-size:12px;letter-spacing:.12em;text-transform:upperc
 .lock input{padding:6px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--fg)}
 </style></head><body><main>
 <h1>Josh Monitor</h1><p class="sub" id="meta">Loading…</p>
-<h2>My health (stored only in this browser)</h2><div class="card hl" id="hl"></div>
+<h2>My health (Fitbit, automatic)</h2><div class="card hl" id="hl"></div>
 <div id="out"></div><div id="priv"></div></main>
 <script>
 const L={ok:"OK",warn:"Attention",down:"Down",unconfigured:"Not configured"};
@@ -32,26 +32,29 @@ fetch("data.json?"+Date.now()).then(r=>r.json()).then(d=>{
   r.metrics.map(m=>`<div><div class="row"><span>${esc(m.label)}</span><span>${esc(m.value)}</span></div>${m.pct!=null?`<div class="bar"><i style="width:${Math.max(0,Math.min(100,m.pct))}%"></i></div>`:""}</div>`).join("")+`</div>`).join("")+`</div>`}).join("");
 }).catch(e=>document.getElementById("meta").textContent="Could not load data: "+e);
 
-// ---- health: localStorage only, never sent anywhere ----
-const K="josh-health-v1",today=()=>new Date().toLocaleDateString("en-CA");
-const load=()=>{try{return JSON.parse(localStorage.getItem(K))||{}}catch{return{}}};
-const save=d=>{try{localStorage.setItem(K,JSON.stringify(d))}catch{}};
-function renderHealth(){const d=load(),t=d[today()]||{};
- const days=Object.keys(d).sort().slice(-7);
- const avg=k=>{const v=days.map(x=>d[x][k]).filter(n=>typeof n==="number");return v.length?(v.reduce((a,b)=>a+b,0)/v.length).toFixed(1):"–"};
+// ---- health: automatic, from the Fitbit (Google Health) public feed ----
+const FEED="https://raw.githubusercontent.com/Parris-Tech-Services/DadlanControlCentre/data/fitbit/latest.json";
+const hm=m=>m==null?"–":`${Math.floor(m/60)}h ${Math.round(m%60)}m`;
+const spark=(v,w=120,h=28)=>{const x=v.filter(n=>n!=null);if(x.length<2)return"";const lo=Math.min(...x),hi=Math.max(...x),r=hi-lo||1;
+ const pts=v.map((n,i)=>n==null?null:`${(i/(v.length-1)*w).toFixed(1)},${(h-2-((n-lo)/r)*(h-4)).toFixed(1)}`).filter(Boolean).join(" ");
+ return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true"><polyline fill="none" stroke="var(--bar)" stroke-width="1.5" points="${pts}"/></svg>`};
+fetch(FEED+"?"+Date.now()).then(r=>r.json()).then(f=>{
+ const days=f.days.slice().sort((a,b)=>a.date<b.date?-1:1),last7=days.slice(-7);
+ const done=days.filter(d=>d.sleep_minutes!=null).slice(-1)[0]||{};
+ const avg=k=>{const v=last7.map(d=>d[k]).filter(n=>n!=null);return v.length?v.reduce((a,b)=>a+b,0)/v.length:null};
+ const latest=k=>{for(let i=days.length-1;i>=0;i--)if(days[i][k]!=null)return days[i][k];return null};
+ const row=(l,v,k)=>`<div class="row"><span>${l}</span><span>${v} ${k?spark(last7.map(d=>d[k])):""}</span></div>`;
+ const t=days[days.length-1]||{};
+ const ageH=(Date.now()-new Date(f.published_at_utc))/36e5;
  document.getElementById("hl").innerHTML=
- `<div class="row"><span>Sleep last night (h)</span><span><input id="h_sleep" type="number" step="0.25" min="0" max="24" value="${t.sleep??""}"></span></div>
-  <div class="row"><span>Water today (glasses)</span><span><button id="w-" aria-label="less water">−</button><b id="wv">${t.water??0}</b><button id="w+" aria-label="more water">+</button></span></div>
-  <div class="row"><span>Movement today (min)</span><span><input id="h_move" type="number" min="0" max="1440" value="${t.move??""}"></span></div>
-  <div class="row"><span>7-day average</span><span>sleep ${avg("sleep")} h · water ${avg("water")} · move ${avg("move")} min</span></div>
-  <div class="sub" style="margin-top:8px;font-size:12px">Saved on this device only; it is not uploaded or published.</div>`;
- const upd=(k,v)=>{const d=load();d[today()]={...(d[today()]||{}),[k]:v};save(d);renderHealth()};
- const num=id=>{const v=parseFloat(document.getElementById(id).value);return Number.isFinite(v)?v:undefined};
- document.getElementById("h_sleep").onchange=()=>upd("sleep",num("h_sleep"));
- document.getElementById("h_move").onchange=()=>upd("move",num("h_move"));
- document.getElementById("w+").onclick=()=>upd("water",(t.water||0)+1);
- document.getElementById("w-").onclick=()=>upd("water",Math.max(0,(t.water||0)-1));}
-renderHealth();
+  row("Last sleep ("+(done.date||"–")+")",hm(done.sleep_minutes),"sleep_minutes")+
+  row("Sleep, 7-day avg",hm(avg("sleep_minutes")))+
+  row("Steps today",t.steps!=null?Math.round(t.steps).toLocaleString():"–","steps")+
+  row("Resting heart rate",latest("resting_hr_bpm")!=null?Math.round(latest("resting_hr_bpm"))+" bpm":"–","resting_hr_bpm")+
+  row("HRV (RMSSD)",latest("hrv_rmssd_ms")!=null?Math.round(latest("hrv_rmssd_ms"))+" ms":"–","hrv_rmssd_ms")+
+  row("Blood oxygen",latest("spo2_percent")!=null?latest("spo2_percent").toFixed(1)+"%":"–","spo2_percent")+
+  `<div class="sub" style="margin-top:8px;font-size:12px">Automatic from your Fitbit feed, updated ${new Date(f.published_at_utc).toLocaleString()}${ageH>6?" — feed looks stale (is the Mac sync running?)":""}. Water isn’t tracked by Fitbit.</div>`;
+}).catch(e=>document.getElementById("hl").textContent="Could not load health feed: "+e);
 // ---- passcode-gated private panel (AES-GCM, key from passcode via PBKDF2) ----
 const b64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 async function unlock(pw,enc){const km=await crypto.subtle.importKey("raw",new TextEncoder().encode(pw),"PBKDF2",false,["deriveKey"]);
