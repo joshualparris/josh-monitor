@@ -1,0 +1,29 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Josh Monitor</title>
+<style>
+:root{--bg:#f6f7fb;--card:#fff;--fg:#0f172a;--mut:#64748b;--line:#e2e8f0;--bar:#475569}
+@media (prefers-color-scheme:dark){:root{--bg:#0b1020;--card:#131a2e;--fg:#e5e9f5;--mut:#94a3b8;--line:#243049;--bar:#94a3b8}}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.4 system-ui,sans-serif}
+main{max-width:1100px;margin:0 auto;padding:16px}
+h1{margin:8px 0 2px}h2{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--mut);margin:24px 0 8px}
+.sub{color:var(--mut)}.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(280px,1fr))}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px}
+.top{display:flex;justify-content:space-between;gap:8px;font-weight:600}
+.st{font-weight:400;font-size:12px;color:var(--mut);white-space:nowrap}.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px}
+.ok{background:#10b981}.warn{background:#f59e0b}.down{background:#ef4444}.unconfigured{background:#94a3b8}
+.row{display:flex;justify-content:space-between;margin-top:8px;font-size:14px}.row span:first-child{color:var(--mut)}
+.bar{height:5px;background:var(--line);border-radius:3px;margin-top:3px}.bar i{display:block;height:100%;background:var(--bar);border-radius:3px}
+</style></head><body><main>
+<h1>Josh Monitor</h1><p class="sub" id="meta">Loading…</p><div id="out"></div></main>
+<script>
+const L={ok:"OK",warn:"Attention",down:"Down",unconfigured:"Not configured"};
+const G=["Fleet","Environment","AI","Voice","Maps","Edge"];
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+fetch("data.json?"+Date.now()).then(r=>r.json()).then(d=>{
+ const n={};d.results.forEach(r=>n[r.status]=(n[r.status]||0)+1);
+ document.getElementById("meta").textContent=`${n.ok||0} OK · ${n.warn||0} need attention · ${n.down||0} down · snapshot ${new Date(d.generatedAt).toLocaleString()} (refreshes about every 15 min)`;
+ document.getElementById("out").innerHTML=G.map(g=>{const rs=d.results.filter(r=>r.group===g);if(!rs.length)return"";
+  return `<h2>${g}</h2><div class="grid">`+rs.map(r=>`<div class="card"><div class="top"><span>${esc(r.name)}</span><span class="st"><span class="dot ${r.status}"></span>${L[r.status]}</span></div><div class="sub">${esc(r.summary)}</div>`+
+  r.metrics.map(m=>`<div><div class="row"><span>${esc(m.label)}</span><span>${esc(m.value)}</span></div>${m.pct!=null?`<div class="bar"><i style="width:${Math.max(0,Math.min(100,m.pct))}%"></i></div>`:""}</div>`).join("")+`</div>`).join("")+`</div>`}).join("");
+}).catch(e=>document.getElementById("meta").textContent="Could not load data: "+e);
+</script></body></html>

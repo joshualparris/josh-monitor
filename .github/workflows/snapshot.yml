@@ -1,0 +1,38 @@
+name: snapshot
+on:
+  schedule: [{cron: "*/15 * * * *"}]
+  workflow_dispatch:
+  push: {branches: [main]}
+permissions: {contents: read, pages: write, id-token: write}
+concurrency: {group: pages, cancel-in-progress: true}
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      ACTION1_CLIENT_ID: ${{ secrets.ACTION1_CLIENT_ID }}
+      ACTION1_CLIENT_SECRET: ${{ secrets.ACTION1_CLIENT_SECRET }}
+      ACTION1_BASE: ${{ secrets.ACTION1_BASE }}
+      CARTESIA_API_KEY: ${{ secrets.CARTESIA_API_KEY }}
+      WATERNSW_API_KEY: ${{ secrets.WATERNSW_API_KEY }}
+      WATERNSW_API_SECRET: ${{ secrets.WATERNSW_API_SECRET }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+      DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
+      GOOGLE_STREETVIEW_API_KEY: ${{ secrets.GOOGLE_STREETVIEW_API_KEY }}
+      MAPILLARY_ACCESS_TOKEN: ${{ secrets.MAPILLARY_ACCESS_TOKEN }}
+      ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
+      GROQ_API_KEYS: ${{ secrets.GROQ_API_KEYS }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 22}
+      - run: npx -y tsx scripts/snapshot.ts
+      - uses: actions/upload-pages-artifact@v3
+        with: {path: site}
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment: {name: github-pages, url: "${{ steps.d.outputs.page_url }}"}
+    steps:
+      - id: d
+        uses: actions/deploy-pages@v4
