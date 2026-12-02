@@ -26,6 +26,12 @@ jobs:
       MONITOR_GH_TOKEN: ${{ secrets.MONITOR_GH_TOKEN }}
       MONITOR_VERCEL_TOKEN: ${{ secrets.MONITOR_VERCEL_TOKEN }}
       MONITOR_VERCEL_TEAM: ${{ secrets.MONITOR_VERCEL_TEAM }}
+      STRAVA_CLIENT_ID: ${{ secrets.STRAVA_CLIENT_ID }}
+      STRAVA_CLIENT_SECRET: ${{ secrets.STRAVA_CLIENT_SECRET }}
+      STRAVA_REFRESH_TOKEN: ${{ secrets.STRAVA_REFRESH_TOKEN }}
+      WITHINGS_CLIENT_ID: ${{ secrets.WITHINGS_CLIENT_ID }}
+      WITHINGS_CLIENT_SECRET: ${{ secrets.WITHINGS_CLIENT_SECRET }}
+      WITHINGS_REFRESH_TOKEN: ${{ secrets.WITHINGS_REFRESH_TOKEN }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

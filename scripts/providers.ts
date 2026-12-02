@@ -16,7 +16,7 @@ export interface Metric {
 export interface ProbeResult {
   id: string;
   name: string;
-  group: "Fleet" | "Code" | "Hosting" | "Health" | "AI" | "Voice" | "Maps" | "Edge" | "Environment";
+  group: "Fleet" | "Code" | "Hosting" | "Health" | "Personal" | "AI" | "Voice" | "Maps" | "Edge" | "Environment";
   status: Status;
   summary: string;
   metrics: Metric[];
@@ -475,9 +475,51 @@ export function vercel() {
   });
 }
 
+/* ---------------- Personal (private panel): Strava, Withings ---------------- */
+
+export function strava() {
+  return run({ id: "strava", name: "Strava (last 7 days)", group: "Personal" }, ["STRAVA_CLIENT_ID", "STRAVA_CLIENT_SECRET", "STRAVA_REFRESH_TOKEN"], async () => {
+    const tok = await getJson("https://www.strava.com/oauth/token", {
+      method: "POST",
+      headers: { "content-type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ client_id: process.env.STRAVA_CLIENT_ID!, client_secret: process.env.STRAVA_CLIENT_SECRET!, grant_type: "refresh_token", refresh_token: process.env.STRAVA_REFRESH_TOKEN! }),
+    });
+    if (!tok.body?.access_token) return bad(tok.res.status, "Token");
+    const after = Math.floor(Date.now() / 1000) - 7 * 86400;
+    const { res, body } = await getJson(`https://www.strava.com/api/v3/athlete/activities?after=${after}&per_page=100`, { headers: { authorization: `Bearer ${tok.body.access_token}` } });
+    if (!res.ok) return bad(res.status, "Activities");
+    const acts: any[] = Array.isArray(body) ? (body as any) : [];
+    const km = acts.reduce((n, a) => n + (a.distance ?? 0), 0) / 1000;
+    const mins = acts.reduce((n, a) => n + (a.moving_time ?? 0), 0) / 60;
+    return { status: "ok" as Status, summary: `${acts.length} activities, ${km.toFixed(1)} km`, metrics: [{ label: "Activities", value: acts.length }, { label: "Distance", value: `${km.toFixed(1)} km` }, { label: "Moving time", value: `${Math.round(mins)} min` }] };
+  });
+}
+
+export function withings() {
+  return run({ id: "withings", name: "Withings (body)", group: "Personal" }, ["WITHINGS_CLIENT_ID", "WITHINGS_CLIENT_SECRET", "WITHINGS_REFRESH_TOKEN"], async () => {
+    const tok = await getJson("https://wbsapi.withings.net/v2/oauth2", {
+      method: "POST",
+      headers: { "content-type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ action: "requesttoken", client_id: process.env.WITHINGS_CLIENT_ID!, client_secret: process.env.WITHINGS_CLIENT_SECRET!, grant_type: "refresh_token", refresh_token: process.env.WITHINGS_REFRESH_TOKEN! }),
+    });
+    const access = tok.body?.body?.access_token;
+    if (!access) return bad(tok.res.status, `Token (status ${tok.body?.status})`);
+    const { res, body } = await getJson("https://wbsapi.withings.net/measure", {
+      method: "POST",
+      headers: { authorization: `Bearer ${access}`, "content-type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ action: "getmeas", meastypes: "1,9,10,11", category: "1", lastupdate: String(Math.floor(Date.now() / 1000) - 30 * 86400) }),
+    });
+    if (!res.ok || body.status !== 0) return bad(res.status, `Measures (status ${body.status})`);
+    const latest: Record<number, number> = {};
+    for (const g of [...(body.body?.measuregrps ?? [])].sort((a: any, b: any) => a.date - b.date)) for (const m of g.measures) latest[m.type] = m.value * 10 ** m.unit;
+    const fmt = (v?: number, u = "") => (v == null ? "no reading" : `${v.toFixed(1)}${u}`);
+    return { status: "ok" as Status, summary: latest[1] != null ? `${latest[1].toFixed(1)} kg` : "No recent weight", metrics: [{ label: "Weight", value: fmt(latest[1], " kg") }, { label: "Blood pressure", value: latest[10] != null ? `${Math.round(latest[10])}/${Math.round(latest[9])}` : "no reading" }, { label: "Pulse", value: fmt(latest[11], " bpm") }] };
+  });
+}
+
 export async function runAll(): Promise<ProbeResult[]> {
   return Promise.all([
-    action1(), github(), vercel(), healthPipeline(), bushfire(), airQuality(), weather(), waterNsw(), openRouter(), deepSeek(), groqPool(),
+    action1(), github(), vercel(), strava(), withings(), healthPipeline(), bushfire(), airQuality(), weather(), waterNsw(), openRouter(), deepSeek(), groqPool(),
     elevenLabs(), cartesia(), streetView(), mapillary(), cloudflare(),
   ]);
 }
