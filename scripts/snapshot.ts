@@ -5,7 +5,10 @@ import { runAll, rotated } from "./providers";
 
 const all = await runAll();
 const short = (r: (typeof all)[number]) => ({ ...r, error: r.error ? r.error.slice(0, 80) : undefined });
-const priv = all.filter((r) => ["Fleet", "Code", "Hosting", "Personal"].includes(r.group)).map(short);
+// Cards pulled by hand through the browser or chat (snapshots), kept in a repo secret, shown in the private panel.
+let extra: any[] = [];
+try { extra = JSON.parse(process.env.MONITOR_EXTRA_JSON || "{}").cards ?? []; } catch { console.warn("MONITOR_EXTRA_JSON invalid"); }
+const priv = [...extra, ...all.filter((r) => ["Fleet", "Code", "Hosting", "Personal"].includes(r.group)).map(short)];
 const pub = all.filter((r) => !["Fleet", "Code", "Hosting", "Personal"].includes(r.group)).map(short);
 writeFileSync("site/data.json", JSON.stringify({ generatedAt: new Date().toISOString(), results: pub }, null, 1));
 
