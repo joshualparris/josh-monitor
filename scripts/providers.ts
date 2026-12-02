@@ -495,6 +495,8 @@ export function strava() {
   });
 }
 
+export const rotated: Record<string, string> = {};
+
 export function withings() {
   return run({ id: "withings", name: "Withings (body)", group: "Personal" }, ["WITHINGS_CLIENT_ID", "WITHINGS_CLIENT_SECRET", "WITHINGS_REFRESH_TOKEN"], async () => {
     const tok = await getJson("https://wbsapi.withings.net/v2/oauth2", {
@@ -503,6 +505,8 @@ export function withings() {
       body: new URLSearchParams({ action: "requesttoken", client_id: process.env.WITHINGS_CLIENT_ID!, client_secret: process.env.WITHINGS_CLIENT_SECRET!, grant_type: "refresh_token", refresh_token: process.env.WITHINGS_REFRESH_TOKEN! }),
     });
     const access = tok.body?.body?.access_token;
+    const nextRefresh = tok.body?.body?.refresh_token;
+    if (nextRefresh && nextRefresh !== process.env.WITHINGS_REFRESH_TOKEN) rotated.WITHINGS_REFRESH_TOKEN = nextRefresh;
     if (!access) return bad(tok.res.status, `Token (status ${tok.body?.status})`);
     const { res, body } = await getJson("https://wbsapi.withings.net/measure", {
       method: "POST",
