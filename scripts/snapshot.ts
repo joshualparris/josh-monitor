@@ -4,6 +4,7 @@ import { execFileSync } from "node:child_process";
 import { runAll, rotated } from "./providers";
 import { probeDashboards } from "./dashboards";
 import {publicIds,uniqueCards,chartNumber} from "../site/monitor-contract.mjs";
+import { DubboFeedError, fetchDubboAirQuality, mergeDubboHistory, withDubboHealth, type DubboSeries } from "./dubbo-air-quality";
 import {fitbitCards} from "../site/presentation.mjs";
 import {archiveCards, sydneyDate} from "../site/history-nav.mjs";
 import {updateWeatherArchive} from "./weather-history.mjs";
@@ -14,6 +15,29 @@ import {waterMonthly} from "./providers";
 import {gunzipSync} from "node:zlib";
 
 const all = await runAll();
+let dubboRows: DubboSeries[] = [];
+let dubboState: "LIVE" | "STALE" | "OFFLINE" | "SCHEMA_CHANGED" = "OFFLINE";
+try {
+  dubboRows = await fetchDubboAirQuality();
+  const latest = dubboRows.flatMap((series) => series.points.map((point) => Date.parse(point.t)))
+    .filter(Number.isFinite).sort((a, b) => b - a)[0];
+  dubboState = latest === undefined ? "OFFLINE" : Date.now() - latest > 3 * 60 * 60 * 1000 ? "STALE" : "LIVE";
+} catch (error) {
+  dubboState = error instanceof DubboFeedError ? error.state : "OFFLINE";
+}
+const dubboLatestAt = dubboRows.flatMap((series) => series.points.map((point) => point.t)).sort().at(-1);
+const dubboMetrics = dubboRows.flatMap((series) => {
+  const point = series.points.at(-1);
+  return point ? [{ label: series.parameter, value: point.v, numeric: point.v }] : [];
+});
+all.push({
+  id: "dubbo-air", name: "Dubbo NSW air quality", group: "Environment",
+  status: dubboState === "LIVE" ? "ok" : dubboState === "STALE" ? "warn" : "down",
+  state: dubboState === "LIVE" ? "ok" : dubboState === "STALE" ? "stale" : "unavailable",
+  summary: dubboState === "LIVE" ? "Verified Dubbo station observations" : dubboState === "STALE" ? "Last Dubbo observations are stale" : dubboState === "SCHEMA_CHANGED" ? "NSW air data schema changed" : "No current Dubbo air observations",
+  metrics: [...dubboMetrics, { label: "Source", value: "NSW Air Quality · site 9830" }],
+  ms: 0, observedAt: dubboLatestAt, freshForMs: 3 * 60 * 60 * 1000,
+});
 // Never publish exception strings: upstream errors may contain credential-bearing URLs.
 const short = (r: (typeof all)[number]) => {const {error,...safe}=r;return safe;};
 // Cards pulled by hand through the browser or chat (snapshots), kept in a repo secret, shown in the private panel.
@@ -225,6 +249,25 @@ try {
   console.log("Environmental archive coverage: "+Object.entries(environmentArchive.series).map(([k,v])=>k+"="+v.length).join(", "));
   console.log("Public weather history: daily archive "+(weatherArchive.series["daily-mean"]?.length??0)+" days; recent hourly "+(weatherArchive.series["recent-hour-temp"]?.length??0)+" points.");
 } catch (e) { throw new Error("Public history could not be carried forward; keeping the previous deployment", { cause: e }); }
+
+// Store public Dubbo station 9830 particulate observations only; household Inkbird data stays private.
+try {
+  const previous = await fetch("https://joshualparris.github.io/josh-monitor/dubbo-history.json", {
+    cache: "no-store", redirect: "error", signal: AbortSignal.timeout(12000),
+  }).then((response) => response.ok ? response.json() : null).catch(() => null);
+  let history = mergeDubboHistory(previous, []);
+  let state = dubboState;
+  try {
+    history = mergeDubboHistory(previous, dubboRows);
+  } catch (error) {
+    state = error instanceof DubboFeedError ? error.state : dubboState;
+  }
+  history = withDubboHealth(history, state);
+  writeFileSync("site/dubbo-history.json", JSON.stringify(history));
+  console.log(`Dubbo public air history ${state.toLowerCase()}: ${history.series.reduce((n, series) => n + series.points.length, 0)} retained observations`);
+} catch {
+  console.warn("Dubbo public air history unchanged; source unavailable");
+}
 
 const salt = c.getRandomValues(new Uint8Array(16)), iv = c.getRandomValues(new Uint8Array(12));
 const km = await c.subtle.importKey("raw", new TextEncoder().encode(pass), "PBKDF2", false, ["deriveKey"]);
