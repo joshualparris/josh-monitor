@@ -1,7 +1,7 @@
 name: Dashboard readability browser checks
 on:
   push:
-    branches: [chatgpt/monitor-readability-2026-12-03, chatgpt/monitor-p0-2026-12-03]
+    branches: [chatgpt/monitor-readability-2026-12-03, chatgpt/monitor-p0-2026-12-03, chatgpt/monitor-p1-2026-12-03]
 permissions:
   contents: read
 jobs:
@@ -12,7 +12,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: {node-version: 22}
-      - run: node --test scripts/cards.test.mjs
+      - run: node --test scripts/cards.test.mjs scripts/presentation.test.mjs
       - run: npx -y tsx --test scripts/dashboards.test.ts scripts/inkbird.test.ts
       - run: python3 -m py_compile scripts/health_zip.py
       - name: Chromium interaction and responsive layout

@@ -1,4 +1,5 @@
 import {validateSeries,validatePartition,cardState,states,instant} from "./monitor-contract.mjs";
+import {sourceName,sourceLink,stateIcon} from "./presentation.mjs";
 // One read-only presentation layer for public and decrypted private cards.
 export const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const statusText=states;
@@ -47,7 +48,7 @@ export function ageLabel(r,now=Date.now()){const t=instant(r.observedAt??r.sourc
 const priorityLabels={
  inkbird:["Temperature","Humidity"],"feed-tasks":["Tasks in register"],"feed-registry":["Canonical register size"],action1:["Endpoints","Online"],weather:["Temperature","Humidity"],
 };
-export function renderCard(r,now=Date.now()){
+export function renderCard(r,now=Date.now(),scope="public"){
  const metrics=Array.isArray(r.metrics)?r.metrics.filter(m=>m&&typeof m.label==="string"):[],status=statusOf(r,now);
  const series=metrics.map(m=>({m,s:parseSeries(m)})).filter(x=>x.s);
  const used=new Set(series.map(x=>x.m));
@@ -57,9 +58,9 @@ export function renderCard(r,now=Date.now()){
  const compare=partitionChart(r,metrics);
  const preview=metrics.filter(m=>!used.has(m)&&!isMeta(m.label)&&String(m.value??"").length<=48&&m.label.length<=60&&!(compare&&/^(P[012]|Live \/ protected|Private \/ none \/ stale)$/.test(m.label))).slice(0,r.id==="inkbird"?2:3);
  const headline=primary.map(m=>'<div class="kpi"><span>'+esc(m.label)+'</span><strong>'+esc(valueText(m.value))+'</strong></div>').join("");
- const details=timeDetails(r)+metrics.map(m=>{const s=series.find(x=>x.m===m);return s?'<div class="metric"><dt>'+esc(m.label)+'</dt><dd>'+s.s.points.length+' readings · see chart data above</dd></div>':metricRow(m,now)}).join("");
- return '<article class="card monitor-card" id="card-'+esc(encodeURIComponent(r.id))+'" data-card-id="'+esc(r.id)+'" data-status="'+status+'"><header class="card-heading"><h3>'+esc(r.name)+'</h3><span class="st"><span class="dot '+status+'" aria-hidden="true"></span>'+statusText[status]+'</span></header><p class="card-summary">'+esc(safeSummary(r,now,status))+'</p><p class="card-age sub" data-age>'+esc(ageLabel(r,now))+'</p>'+(headline?'<div class="kpi-grid">'+headline+'</div>':"")+series.map(x=>lineChart(x.s)).join("")+compare+(preview.length?'<dl class="metric-list">'+preview.map(m=>metricRow(m,now)).join("")+'</dl>':"")+(r.id==="inkbird"?'<a class="card-link" href="https://dadlan-inkbird.vercel.app/" target="_blank" rel="noopener noreferrer">Open Inkbird dashboard ↗</a>':"")+('<details class="card-details"><summary>All readings &amp; source details ('+metrics.length+')</summary><dl class="metric-list">' +details+'</dl></details>')+'</article>';
+ const url=sourceLink(r),details='<div class="metric"><dt>Source</dt><dd>'+esc(sourceName(r))+(url?' · <a href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">Open source</a>':"")+'</dd></div><div class="metric"><dt>Scope</dt><dd>'+esc(scope)+'</dd></div>'+timeDetails(r)+metrics.map(m=>metricRow(m,now)).join("");
+ return '<article class="card monitor-card" id="card-'+esc(encodeURIComponent(r.id))+'" data-card-id="'+esc(r.id)+'" data-status="'+status+'" data-scope="'+esc(scope)+'"><header class="card-heading"><h3>'+esc(r.name)+'</h3><span class="st"><span class="dot '+status+'" aria-hidden="true"></span>'+stateIcon[status]+' '+statusText[status]+'</span></header><p class="scope-label">'+esc(scope)+'</p><p class="card-summary">'+esc(primary.length&&status==='ok'&&primary.some(m=>String(r.summary??'').includes(String(m.value)))?'See readings below':safeSummary(r,now,status))+'</p><p class="card-age sub" data-age>'+esc(ageLabel(r,now))+'</p>'+(headline?'<div class="kpi-grid">'+headline+'</div>':"")+series.map(x=>lineChart(x.s)).join("")+compare+(preview.length?'<dl class="metric-list">'+preview.map(m=>metricRow(m,now)).join("")+'</dl>':"")+('<div class="card-actions"><button type="button" data-detail>Details</button><button type="button" data-pin aria-pressed="false" aria-label="Pin '+esc(r.name)+'">☆ Pin</button><button type="button" data-hide aria-pressed="false" aria-label="Hide '+esc(r.name)+'">Hide</button>'+(url?'<a class="card-link" href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">Open source ↗</a>':'')+'</div>')+('<details class="card-details"><summary>All readings &amp; source details ('+metrics.length+')</summary><dl class="metric-list">' +details+'</dl></details>')+'</article>';
 }
-export function renderGroups(results,groups,now=Date.now()){
- return groups.map(g=>{const rows=results.filter(r=>r.group===g);if(!rows.length)return "";const rank={down:0,unavailable:1,stale:2,delayed:3,warn:4,unknown:5,unconfigured:6,protected:7,ok:8,disabled:9};rows.sort((a,b)=>rank[statusOf(a,now)]-rank[statusOf(b,now)]);return '<section class="monitor-group" id="group-'+esc(encodeURIComponent(g))+'"><h2>'+esc(g)+' <span class="group-count">'+rows.length+' cards</span></h2><div class="grid">'+rows.map(r=>renderCard(r,now)).join("")+'</div></section>';}).join("");
+export function renderGroups(results,groups,now=Date.now(),scope="public"){
+ return groups.map(g=>{const rows=results.filter(r=>r.group===g);if(!rows.length)return "";const rank={down:0,unavailable:1,stale:2,delayed:3,warn:4,unknown:5,unconfigured:6,protected:7,ok:8,disabled:9};rows.sort((a,b)=>rank[statusOf(a,now)]-rank[statusOf(b,now)]);return '<section class="monitor-group" id="group-'+esc(encodeURIComponent(g))+'"><h2>'+esc(g)+' <span class="group-count">'+rows.length+' cards</span></h2><div class="grid">'+rows.map(r=>renderCard(r,now,scope)).join("")+'</div></section>';}).join("");
 }

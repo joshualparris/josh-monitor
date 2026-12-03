@@ -4,6 +4,7 @@ import { execFileSync } from "node:child_process";
 import { runAll, rotated } from "./providers";
 import { probeDashboards } from "./dashboards";
 import {publicIds,uniqueCards,chartNumber} from "../site/monitor-contract.mjs";
+import {fitbitCards} from "../site/presentation.mjs";
 
 const all = await runAll();
 // Never publish exception strings: upstream errors may contain credential-bearing URLs.
@@ -132,6 +133,10 @@ console.log("Private connector source IDs: "+(connectedCards.map(r=>r.id).join("
 const dash = await probeDashboards().catch(e => {console.warn("Canonical dashboard probes unavailable: "+String(e?.message??"unknown").slice(0,100));return null;});
 priv.push({id:"dashboards",group:"Dashboards",name:"Canonical estate monitoring",status:dash?"ok":"warn",state:dash?"ok":"unavailable",summary:dash?.summary??"Canonical registry unavailable; no current results.",metrics:[],ms:0,generatedAt:dash?.generatedAt??new Date().toISOString(),dash:dash?.rows??[],checks:dash?.checks,attentionTargets:dash?.attentionTargets} as any);
 if(dash)console.log(dash.summary);
+// Existing upstream feed is fetched only in the snapshot job; health metrics are encrypted.
+let fitbitData:any=null;
+try{const r=await fetch("https://raw.githubusercontent.com/Parris-Tech-Services/DadlanControlCentre/data/fitbit/latest.json",{cache:"no-store",redirect:"error",signal:AbortSignal.timeout(12000)});if(r.ok){const body=await r.text();if(body.length<=2000000)fitbitData=JSON.parse(body);}}catch{console.warn("Fitbit aggregate unavailable");}
+priv.push(...fitbitCards(fitbitData));
 const publishedAt=new Date().toISOString();
 const pub=uniqueCards(all.filter(r=>publicIds.has(r.id)).map(short)).map(r=>({...r,publishedAt}));
 const privateCards=uniqueCards(priv).map(r=>{const {error,...safe}=r;return {...safe,publishedAt};});
@@ -140,7 +145,8 @@ writeFileSync("site/data.json",JSON.stringify({generatedAt:publishedAt,results:p
 // Rolling history of the public numeric readings (one point per hour, last ~60 days).
 try {
   const prev = await fetch("https://joshualparris.github.io/josh-monitor/history.json", { cache: "no-store" }).then((r) => (r.ok ? r.json() : { points: [] })).catch(() => ({ points: [] }));
-  const points: any[] = Array.isArray(prev.points) ? prev.points : [];
+  const keys=["temp_c","humidity","aqi","burrendong_pct","windamere_pct","fire_incidents"];
+  const points: any[] = Array.isArray(prev.points) ? prev.points.filter(p=>p&&typeof p.t==="string"&&Number.isFinite(Date.parse(p.t))).map(p=>Object.fromEntries([["t",p.t],...keys.map(k=>[k,typeof p[k]==="number"&&Number.isFinite(p[k])?p[k]:null])])) : [];
   const last = points[points.length - 1];
   if (!last || Date.now() - new Date(last.t).getTime() > 55 * 60_000) {
     const pick=(id:string,label:string)=>{const r=pub.find(r=>r.id===id);return r&&(r.status==="ok"||r.status==="warn")?chartNumber(r.metrics.find(m=>m.label===label)):null;};
@@ -148,7 +154,7 @@ try {
       t: new Date().toISOString(),
       temp_c: pick("weather", "Temperature"), humidity: pick("weather", "Humidity"), aqi: pick("air", "US AQI"),
       burrendong_pct: pick("waternsw", "Burrendong"), windamere_pct: pick("waternsw", "Windamere"),
-      openrouter_left: pick("openrouter", "Remaining"), fire_incidents: pick("fire", "Major incidents in NSW"),
+      fire_incidents: pick("fire", "Major incidents in NSW"),
     });
   }
   writeFileSync("site/history.json", JSON.stringify({ points: points.slice(-1500) }));

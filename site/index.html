@@ -1,6 +1,6 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Josh Monitor</title>
-<style>
+<link rel="stylesheet" href="./design.css"><style>
 :root{--bg:#f6f7fb;--card:#fff;--fg:#0f172a;--mut:#64748b;--line:#e2e8f0;--bar:#475569}
 @media (prefers-color-scheme:dark){:root{--bg:#0b1020;--card:#131a2e;--fg:#e5e9f5;--mut:#94a3b8;--line:#243049;--bar:#94a3b8}}
 body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.4 system-ui,sans-serif}
@@ -47,22 +47,23 @@ summary{cursor:pointer;font-size:14px;font-weight:600;line-height:1.6}
 
 
 .overview{margin:16px 0 24px}.overview-header,.private-toolbar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px}.overview-header h2{margin:0}.overview-scope{font-weight:600;font-size:14px}.overview-counts{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;margin:12px 0}.overview-counts .kpi strong{font-size:24px}.attention-list{margin:10px 0;padding:0;list-style:none}.attention-list li{border-top:1px solid var(--line);padding:9px 0;display:flex;gap:12px;align-items:baseline;justify-content:space-between}.attention-list li>div{min-width:0;overflow-wrap:anywhere}.attention-list p{margin:3px 0;color:var(--mut);font-size:13px}.nav-links{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}.nav-links a{padding:5px 9px;background:var(--bg);border-radius:6px;font-size:13px}.stale,.delayed{background:#d97706}.unavailable,.unknown,.disabled{background:#64748b}.protected{background:#2563eb}.card-age{font-size:12px;margin:-8px 0 8px}.chart-note{font-size:12px}.table-scroll{overflow:auto;max-width:100%}.chart-table td:last-child{font-size:11px}.monitor-card{scroll-margin-top:12px}.overview-note{font-size:13px}.health-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:10px}.health-grid .mini-chart{min-width:0}.health-grid .kpi strong{font-variant-numeric:tabular-nums}.health-grid h3{font-size:15px;margin:0 0 8px}.health-grid .card{padding:12px}.refresh-status{font-size:13px}.status-message{font-size:13px;color:var(--mut)}.private-toolbar h2{margin:0}.private-toolbar{margin:24px 0 12px}.lock input{max-width:100%;margin-bottom:5px}
-</style></head><body><main>
-<h1>Josh Monitor</h1><p class="sub" id="meta" role="status">Loading…</p><section class="card overview" aria-label="Monitoring overview"><div class="overview-header"><h2>Overview</h2><button id="refresh" type="button">Refresh now</button></div><p id="refresh-status" class="refresh-status sub" role="status"></p><div id="overview-content"></div></section>
-<h2>My health (Fitbit, automatic)</h2><div class="card hl" id="hl"></div>
-<div id="trends"></div><div id="out"></div><div id="priv"></div></main>
+</style></head><body><a class="skip-link" href="#main-content">Skip to content</a><div class="app-shell"><aside class="sidebar" aria-label="Primary navigation"><div class="brand">Josh Monitor<span>Monitoring workspace</span></div><nav id="section-nav"></nav><a class="hub-link" href="https://joshhub-backup.onrender.com/estate/dashboards" rel="noopener noreferrer">Canonical JoshHub ↗</a></aside><main id="main-content" tabindex="-1">
+<div class="page-heading"><div><p class="eyebrow">MONITORING WORKSPACE</p><h1 id="view-title">Overview</h1></div><div class="view-controls"><label>View <select id="mobile-section" aria-label="Section"></select></label><label>Theme <select id="theme"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label><label>Density <select id="density"><option value="comfortable">Comfortable</option><option value="compact">Compact</option></select></label></div></div><p class="sub" id="meta" role="status">Loading…</p><section class="card overview" aria-label="Monitoring overview"><div class="overview-header"><h2>Overview</h2><button id="refresh" type="button">Refresh now</button></div><p id="refresh-status" class="refresh-status sub" role="status"></p><div id="overview-content"><p class="skeleton" role="status">Loading monitoring snapshot…</p></div></section><section class="card filters" aria-label="Card filters"><div class="filter-grid"><label>Search cards<input id="search-cards" type="search" placeholder="Name, metric or source" autocomplete="off"></label><label>Status<select id="status-filter"><option value="">All states</option></select></label><label>Source<select id="source-filter"><option value="">All sources</option></select></label><label>Freshness<select id="freshness-filter"><option value="">Any age</option><option value="fresh">Current</option><option value="overdue">Overdue</option><option value="unknown">Time unknown</option></select></label></div><div class="filter-actions"><label><input type="checkbox" id="only-pinned"> Pinned only</label><label><input type="checkbox" id="show-hidden"> Show hidden</label><label><input type="checkbox" id="hide-low"> Hide healthy/disabled</label><button id="clear-filters" type="button">Clear filters</button><button id="export-preferences" type="button">Export preferences</button></div><p id="filter-count" role="status" class="sub"></p></section>
+<p class="sub" id="health-note">Fitbit readings are available after unlocking private monitoring.</p><div id="hl" hidden></div>
+<div id="trends"></div><div id="out"></div><div id="priv"></div><dialog id="detail-dialog" aria-labelledby="detail-title"><div class="dialog-head"><h2 id="detail-title">Source details</h2><button type="button" id="close-detail">Close</button></div><div id="detail-body"></div></dialog></main></div>
 <script type="module">
-import {renderGroups,esc,lineChart,ageLabel,statusOf} from "./cards.mjs";
-import {partitionCards,counts,states,instant,normalizeTimedRows,uniqueCards,finite} from "./monitor-contract.mjs";
+import {renderGroups,renderCard,esc,lineChart,ageLabel,statusOf} from "./cards.mjs";
+import {partitionCards,counts,states,instant,normalizeTimedRows,uniqueCards,finite,publicIds} from "./monitor-contract.mjs";
+import {sections,sectionOf,matchCard,cleanPrefs,defaultPrefs,sourceName,stateIcon} from "./presentation.mjs";
 const G=["Health","Environment","AI","Voice","Maps","Edge","Personal","Fleet","Code","Hosting"];
-const FEED="https://raw.githubusercontent.com/Parris-Tech-Services/DadlanControlCentre/data/fitbit/latest.json";
+
 const fmt=new Intl.DateTimeFormat("en-AU",{timeZone:"Australia/Sydney",dateStyle:"medium",timeStyle:"short"});
 const dayFmt=new Intl.DateTimeFormat("en-CA",{timeZone:"Australia/Sydney",year:"numeric",month:"2-digit",day:"2-digit"});
 const byId=id=>document.getElementById(id);
 const showDate=v=>Number.isFinite(instant(v))?fmt.format(instant(v))+" Sydney":"Not reported";
 const read=async url=>{const r=await fetch(url+"?"+Date.now(),{cache:"no-store",signal:AbortSignal.timeout(15000)});if(!r.ok)throw Error("HTTP "+r.status);return r.json();};
 let publicCards=[],privateCards=[],enc=null,unlocked=false,revision=0,busy=false,lastCheck=0,nextCheck=0,publication=null,notice="",publicFailed=false,privateFailed=false,healthFailed=false,historyFailed=false;
-let healthData=null,historyData=null;
+let historyData=null,historyCards=[];
 const INTERVAL=120000;
 const scope=()=>partitionCards(publicCards,unlocked?privateCards:[]);
 const groupOrder=rows=>[...new Set([...G,...rows.map(r=>r.group)])];
@@ -83,37 +84,24 @@ function renderOverview(){
  const content=byId("overview-content"),focusWithin=content.contains(document.activeElement),wasPrivate=content.dataset.scope==="private";if(!focusWithin||wasPrivate!==unlocked){content.dataset.scope=unlocked?"private":"public";content.innerHTML='<p class="overview-scope">'+privateScope+'</p><p class="sub overview-note">'+pub.length+' public cards'+(unlocked?' · '+priv.length+' additional private cards (duplicate service IDs counted once)':' · private checks not included')+'</p><div class="overview-counts">'+totals+'</div>'+estateRows+targetList+(unavailable.length?'<p class="overview-note" role="status">Refresh unavailable: '+esc(unavailable.join(", "))+' · previous readings, if shown, are not new.</p>':'')+'<h3>Needs attention ('+attention.length+')</h3>'+(items?'<ul class="attention-list">'+items+'</ul>':'<p class="sub">'+(rows.length?"No attention items in this scope.":"Waiting for verified snapshot.")+'</p>')+'<nav class="nav-links" aria-label="Monitoring groups">'+groupLinks(pub,"public-")+ (unlocked?groupLinks(priv,"private-"):'<a href="#priv">Unlock private monitoring</a>')+(estate?'<a href="#estate-evidence">Estate evidence</a>':'')+'</nav>';}
  byId("meta").textContent="Snapshot published: "+showDate(publication)+(Number.isFinite(instant(publication))&&Date.now()-instant(publication)>35*60000?" · publication overdue":"");
  byId("refresh-status").textContent=(busy?"Checking sources…":lastCheck?"Last checked "+fmt.format(lastCheck)+" Sydney · next check in "+Math.max(0,Math.ceil((nextCheck-Date.now())/1000))+" s":"Loading sources…")+(notice?" · "+notice:"");
- for(const c of rows){const el=byId("card-"+encodeURIComponent(c.id));if(!el)continue;const st=statusOf(c);el.dataset.status=st;const label=el.querySelector(".card-heading .st");if(label)label.innerHTML='<span class="dot '+st+'" aria-hidden="true"></span>'+states[st];const age=el.querySelector("[data-age]");if(age)age.textContent=ageLabel(c);}
+ for(const c of rows){const el=byId("card-"+encodeURIComponent(c.id));if(!el)continue;const st=statusOf(c);el.dataset.status=st;const label=el.querySelector(".card-heading .st");if(label)label.innerHTML='<span class="dot '+st+'" aria-hidden="true"></span>'+stateIcon[st]+' '+states[st];const age=el.querySelector("[data-age]");if(age)age.textContent=ageLabel(c);}
 }
-function renderGroupScope(rows,prefix){return renderGroups(rows,groupOrder(rows)).replaceAll('id="group-', 'id="'+prefix+'group-');}
+function renderGroupScope(rows,prefix){return renderGroups(rows,groupOrder(rows),Date.now(),prefix==="public-"?"Public":"Private · unlocked").replaceAll('id="group-', 'id="'+prefix+'group-');}
 function renderPublic(){byId("out").innerHTML=renderGroupScope(scope().pub,"public-");}
-function renderHealth(){
- const el=byId("hl");if(!healthData){el.textContent="Fitbit readings unavailable.";return;}
- const f=healthData,days=(Array.isArray(f.days)?f.days:[]).filter(d=>d&&typeof d.date==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(d.date)).sort((a,b)=>a.date.localeCompare(b.date)),today=dayFmt.format(new Date()),lastDate=days.at(-1)?.date;
- const cutoff=lastDate?Date.parse(lastDate+"T00:00:00Z")-6*86400000:0,last7=days.filter(d=>Date.parse(d.date+"T00:00:00Z")>=cutoff);
- const defs=[["sleep_minutes","Sleep","h",v=>v/60,0,1440],["steps","Steps","steps",v=>v,0,1000000],["resting_hr_bpm","Resting heart rate","bpm",v=>v,1,300],["hrv_rmssd_ms","HRV (RMSSD)","ms",v=>v,0,10000],["spo2_percent","Blood oxygen","%",v=>v,0,100]];
- const cards=defs.map(([key,label,unit,convert,min,max])=>{
-  const values=days.filter(d=>finite(d[key])&&d[key]>=min&&d[key]<=max),latest=values.at(-1),v=latest?convert(latest[key]):null;
-  const series=normalizeTimedRows(last7.map(d=>({date:d.date,n:finite(d[key])&&d[key]>=min&&d[key]<=max?convert(d[key]):null})),"n",unit,"daily",label+" · last 7 recorded calendar days","date");
-  return '<div class="card"><h3>'+esc(label+(key==="steps"&&latest?.date===today?" today":" · latest recorded"))+'</h3><div class="kpi"><strong>'+ (v===null?"Not available":esc(new Intl.NumberFormat("en-AU",{maximumFractionDigits:2}).format(v)+" "+unit))+'</strong><span>'+esc(latest?.date??"No measured date")+'</span></div>'+(series?lineChart(series):'<p class="sub">Insufficient recorded points for a chart.</p>')+'</div>';
- }).join("");
- const pub=instant(f.published_at_utc),stale=!Number.isFinite(pub)||Date.now()-pub>6*3600000;
- el.innerHTML='<p class="sub">Existing public Fitbit feed · published '+esc(showDate(f.published_at_utc))+(stale?" · stale or unknown publication":"")+' · latest recorded day '+esc(lastDate??"none")+'. Missing dates and values are not zero.</p><div class="health-grid">'+cards+'</div><details class="card-details"><summary>Source details</summary><p>Google Health / Fitbit, DadLAN public feed. Source publication (UTC): '+esc(f.published_at_utc??"Not reported")+'. These are recorded values, not an overnight live waveform.</p></details>';
-}
 function renderHistory(){
- const defs=[["temp_c","Outdoor temperature","°C"],["humidity","Outdoor humidity","% RH"],["aqi","Air quality","AQI"],["burrendong_pct","Burrendong dam","%"],["windamere_pct","Windamere dam","%"],["openrouter_left","OpenRouter credit","US$"],["fire_incidents","NSW major fire incidents","count"]];
- const charts=defs.map(([key,label,unit])=>normalizeTimedRows(historyData?.points,key,unit,"sampled",label)).filter(Boolean);
- byId("trends").innerHTML=charts.length?'<h2>Public history</h2><div class="grid">'+charts.map(s=>'<div class="card">'+lineChart(s)+'</div>').join("")+'</div>':'<p class="sub">Public history: no chartable recorded series.</p>';
+ const defs=[["temp_c","Outdoor temperature","°C"],["humidity","Outdoor humidity","% RH"],["aqi","Air quality","AQI"],["burrendong_pct","Burrendong dam","%"],["windamere_pct","Windamere dam","%"],["fire_incidents","NSW major fire incidents","count"]];
+ const charts=defs.map(([key,label,unit])=>({key,series:normalizeTimedRows(historyData?.points,key,unit,"sampled",label)})).filter(x=>x.series);
+ historyCards=charts.map(({key,series})=>({id:"history-"+key,name:series.label+" history",group:"Environment",status:"ok",summary:"Recorded historical samples, not current values",sourceName:"Josh Monitor public hourly history",metrics:[{label:"Recorded sample series",value:series.points.filter(p=>p.n!==null).length,series}],observedAt:new Date(series.points.filter(p=>p.n!==null).at(-1).at).toISOString(),ms:0}));
+ byId("trends").innerHTML=charts.length?'<section class="monitor-group"><h2>Public history</h2><div class="grid">'+historyCards.map(c=>renderCard(c,Date.now(),"Public history")).join("")+'</div></section>':'<p class="sub">Public history: no recorded series available.</p>';
 }
 async function refresh(){
  if(busy)return;busy=true;byId("refresh").disabled=true;renderOverview();
- try{const results=await Promise.allSettled([read("data.json"),read("private.json"),read(FEED),read("history.json")]);
- const [p,q,h,g]=results;
- publicFailed=p.status!=="fulfilled"||!Array.isArray(p.value?.results);if(!publicFailed){const changed=publication!==p.value.generatedAt||!publicCards.length;publication=p.value.generatedAt;publicCards=uniqueCards(p.value.results);if(changed){renderPublic();if(unlocked)renderPrivate();}}
+ try{const results=await Promise.allSettled([read("data.json"),read("private.json"),read("history.json")]);
+ const [p,q,g]=results;
+ publicFailed=p.status!=="fulfilled"||!Array.isArray(p.value?.results);if(!publicFailed){const changed=publication!==p.value.generatedAt||!publicCards.length;publication=p.value.generatedAt;publicCards=uniqueCards(p.value.results).filter(c=>publicIds.has(c.id));if(changed){renderPublic();if(unlocked)renderPrivate();}}
  privateFailed=q.status!=="fulfilled"||typeof q.value?.data!=="string";if(!privateFailed){const changed=enc&&enc.data!==q.value.data;enc=q.value;if(changed){revision++;if(unlocked){notice="New encrypted snapshot available; unlock again.";mountLock();}}}
- healthFailed=h.status!=="fulfilled"||!Array.isArray(h.value?.days);if(!healthFailed){const changed=!healthData||healthData.published_at_utc!==h.value.published_at_utc;healthData=h.value;if(changed)renderHealth();}else if(!healthData)renderHealth();
  historyFailed=g.status!=="fulfilled"||!Array.isArray(g.value?.points);if(!historyFailed){const changed=!historyData||JSON.stringify(historyData)!==JSON.stringify(g.value);historyData=g.value;if(changed)renderHistory();}
- }catch{notice="Refresh could not render all sources; previously verified readings may remain.";}finally{busy=false;lastCheck=Date.now();nextCheck=lastCheck+INTERVAL;byId("refresh").disabled=false;renderOverview();}
+ }catch{notice="Refresh could not render all sources; previously verified readings may remain.";}finally{busy=false;lastCheck=Date.now();nextCheck=lastCheck+INTERVAL;byId("refresh").disabled=false;renderOverview();applyView();if(location.hash.startsWith("#card-")&&!unlocked)jumpToCard(location.hash);}
 }
 // ---- Dashboard of dashboards (inside the encrypted panel): live check + link for every dashboard ----
 function hasDeployedLink(x){
@@ -127,7 +115,7 @@ function hasDeployedLink(x){
 }
 function renderDash(r){
  const d=r.find(x=>x.id==="dashboards");if(!d)return "";
- return "<h2 id='estate-evidence'>Dashboard of dashboards</h2><div class='sub' style='margin:-4px 0 10px'>"+esc(d.summary)+" · checked every 15 min</div><div class='card' style='margin-bottom:12px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px'><label style='display:flex;gap:8px;align-items:center;cursor:pointer;font-weight:600'><input id='dash-deployed-only' type='checkbox' checked> Hide entries without a deployed link</label><span id='dash-visible-count' class='sub' role='status' aria-live='polite'></span></div><div id='dash-filter-results'></div>";
+ return "<section id='estate-section'><h2 id='estate-evidence'>Dashboard of dashboards</h2><div class='sub' style='margin:-4px 0 10px'>"+esc(d.summary)+" · checked every 15 min</div><div class='card' style='margin-bottom:12px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px'><label style='display:flex;gap:8px;align-items:center;cursor:pointer;font-weight:600'><input id='dash-deployed-only' type='checkbox' checked> Hide entries without a deployed link</label><span id='dash-visible-count' class='sub' role='status' aria-live='polite'></span></div><div id='dash-filter-results'></div><details class='card card-details'><summary>Source details</summary><p>Canonical JoshHub registry and deduplicated HTTP probes. Protected is not an outage. <a href='https://joshhub-backup.onrender.com/estate/dashboards'>Open canonical registry</a></p></details></section>";
 }
 function dashboardCards(rows){
  const cats=[...new Set(rows.map(x=>x.cat))];
@@ -160,7 +148,7 @@ function mountPrivateCameraLink(el){
  const open=document.createElement("button");open.type="button";open.textContent="Open private viewer";
  const message=document.createElement("p");message.className="sub";message.setAttribute("role","status");
  open.onclick=()=>{try{const u=new URL(input.value.trim());if(u.protocol!=="https:"||!u.hostname.endsWith(".ts.net")||u.username||u.password||u.search||u.hash||u.pathname!=="/")throw Error();window.open(u.href,"_blank","noopener,noreferrer");message.textContent="Viewer opened separately; sign in there."}catch{message.textContent="Enter the private HTTPS viewer address from Tailscale Serve, without credentials, paths or query parameters."}};
- card.append(note,input,open,message);el.append(heading,card);
+ card.append(note,input,open,message);const section=document.createElement("section");section.id="camera-section";section.append(heading,card);el.append(section);
 }
 
 // ---- passcode-gated private panel (AES-GCM, key from passcode via PBKDF2) ----
@@ -169,18 +157,77 @@ async function unlock(pw,enc){const km=await crypto.subtle.importKey("raw",new T
  const key=await crypto.subtle.deriveKey({name:"PBKDF2",salt:b64(enc.salt),iterations:600000,hash:"SHA-256"},km,{name:"AES-GCM",length:256},false,["decrypt"]);
  return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:"AES-GCM",iv:b64(enc.iv)},key,b64(enc.data))))}
 function mountLock(){
- unlocked=false;privateCards=[];revision++;byId("overview-content").replaceChildren();
+ unlocked=false;privateCards=[];revision++;clearPrivateUI();byId("overview-content").replaceChildren();
  const el=byId("priv");el.innerHTML='<h2>Private monitoring (passcode)</h2><form class="card lock" id="unlock-form"><label for="pw">Monitor passcode</label> <input id="pw" type="password" autocomplete="current-password" required> <button id="go" type="submit">Unlock</button> <span class="sub" id="pm" role="status"></span></form>';
- byId("unlock-form").onsubmit=async event=>{event.preventDefault();const token=++revision,encrypted=enc,pw=byId("pw").value;byId("pw").value="";byId("go").disabled=true;
- try{if(!encrypted)throw Error();const r=await unlock(pw,encrypted);if(token!==revision)return;if(!Array.isArray(r))throw Error();privateCards=uniqueCards(r);unlocked=true;notice="";renderPrivate();renderOverview();}
- catch{if(token===revision&&byId("pm")){byId("pm").textContent="Could not unlock the current snapshot. Check passcode or refresh.";byId("go").disabled=false;}}
- };renderOverview();
+ byId("unlock-form").onsubmit=async event=>{event.preventDefault();const token=++revision,encrypted=enc,pw=byId("pw").value;byId("pw").value="";byId("go").disabled=true;byId("pm").textContent="Unlocking…";byId("unlock-form").setAttribute("aria-busy","true");
+ try{if(!encrypted)throw Error();const r=await unlock(pw,encrypted);if(token!==revision)return;if(!Array.isArray(r))throw Error();privateCards=uniqueCards(r);unlocked=true;notice="";renderPrivate();renderOverview();applyView();}
+ catch{if(token===revision&&byId("pm")){byId("pm").textContent="Could not unlock the current snapshot. Check passcode or refresh.";byId("go").disabled=false;byId("unlock-form").removeAttribute("aria-busy");}}
+ };renderOverview();applyView();
 }
 function renderPrivate(){
  const el=byId("priv"),rows=scope().priv;el.innerHTML='<div class="private-toolbar"><h2>Private monitoring</h2><button id="relock" type="button">Lock readings</button></div>'+renderGroupScope(rows.filter(c=>c.id!=="dashboards"),"private-")+renderDash(rows);mountDashboardFilter(rows);mountPrivateCameraLink(el);byId("relock").onclick=()=>{notice="Private readings locked.";mountLock();};
 }
-mountLock();byId("refresh").onclick=refresh;
+
+let prefs={...defaultPrefs},privatePins=new Set(),privateHidden=new Set(),currentView="overview",dialogTrigger=null;
+const allViewCards=()=>[...scope().pub,...scope().priv.filter(c=>c.id!=="dashboards"),...historyCards];
+const viewEls=()=>[...document.querySelectorAll(".monitor-card")];
+const stored=()=>{try{return cleanPrefs(JSON.parse(localStorage.getItem("monitor-ui-v1")||"{}"));}catch{return cleanPrefs({});}};
+function savePrefs(){try{localStorage.setItem("monitor-ui-v1",JSON.stringify(cleanPrefs(prefs)));}catch{}}
+function setPrefs(){document.documentElement.dataset.theme=prefs.theme;document.documentElement.dataset.density=prefs.density;byId("theme").value=prefs.theme;byId("density").value=prefs.density;byId("hide-low").checked=prefs.hideLow;}
+function setView(v){if(!sections.some(s=>s[0]===v))v="overview";currentView=v;byId("view-title").textContent=sections.find(s=>s[0]===v)[1];byId("mobile-section").value=v;for(const b of byId("section-nav").querySelectorAll("button")){if(b.dataset.view===v)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current");}applyView();}
+const selectedFilters=()=>({query:byId("search-cards").value,status:byId("status-filter").value,source:byId("source-filter").value,freshness:byId("freshness-filter").value});
+function applyView(){
+ const rows=allViewCards(),sources=[...new Set(rows.map(sourceName))].sort(),select=byId("source-filter"),previous=select.value;
+ const signature=JSON.stringify(sources);if(select.dataset.signature!==signature){select.replaceChildren(new Option("All sources",""),...sources.map(s=>new Option(s,s)));select.dataset.signature=signature;select.value=sources.includes(previous)?previous:"";}
+ const filters=selectedFilters(),active=Object.values(filters).some(Boolean)||byId("only-pinned").checked,showHidden=byId("show-hidden").checked;
+ const lookup=new Map(rows.map(c=>[c.id,c]));let visible=0;
+ for(const el of viewEls()){const c=lookup.get(el.dataset.cardId);if(!c){el.hidden=true;continue;}const isPublic=publicIds.has(c.id),pinned=isPublic?prefs.pins.includes(c.id):privatePins.has(c.id),hidden=isPublic?prefs.hidden.includes(c.id):privateHidden.has(c.id);
+ const st=statusOf(c),inView=active||currentView==="all"||currentView==="overview"||sectionOf(c)===currentView;
+ const keep=inView&&matchCard(c,filters)&&(!byId("only-pinned").checked||pinned)&&(showHidden||!hidden)&&(showHidden||!prefs.hideLow||pinned||!["ok","disabled"].includes(st));
+ el.hidden=!keep;if(keep)visible++;
+ const pin=el.querySelector("[data-pin]"),hide=el.querySelector("[data-hide]");if(pin){pin.setAttribute("aria-pressed",String(pinned));pin.textContent=pinned?"★ Pinned":"☆ Pin";}if(hide){hide.setAttribute("aria-pressed",String(hidden));hide.textContent=hidden?"Unhide":"Hide";}
+ }
+ for(const g of document.querySelectorAll(".monitor-group"))g.hidden=!g.querySelector(".monitor-card:not([hidden])");
+ const estate=byId("estate-section"),camera=byId("camera-section");if(estate)estate.hidden=active||!["overview","all","estate"].includes(currentView);if(camera)camera.hidden=active||!["overview","all","fleet"].includes(currentView);
+ byId("health-note").hidden=unlocked||!["overview","health","all"].includes(currentView);
+ byId("filter-count").textContent=visible+" of "+rows.length+" available cards"+(unlocked?" · unlocked scope":" · public scope")+(active?" · filtered":"")+(visible===0?" · no matching cards":"");
+}
+function openDetails(el){
+ if(!el||el.hidden)return;const d=byId("detail-dialog");dialogTrigger=el.querySelector("[data-detail]");byId("detail-title").textContent=el.querySelector("h3").textContent;
+ const copy=el.querySelector(".card-details").cloneNode(true);copy.open=true;byId("detail-body").replaceChildren(copy);for(const ch of el.querySelectorAll(".chart-table")){const detail=ch.cloneNode(true);byId("detail-body").append(detail);}
+ if(!d.open)d.showModal();byId("close-detail").focus();
+}
+function clearPrivateUI(){
+ if(byId("detail-dialog").open)byId("detail-dialog").close();byId("detail-body").replaceChildren();byId("detail-title").textContent="Source details";dialogTrigger=null;privatePins.clear();privateHidden.clear();
+ byId("search-cards").value="";byId("source-filter").replaceChildren(new Option("All sources",""));delete byId("source-filter").dataset.signature;
+ if(location.hash.startsWith("#card-")||location.hash.startsWith("#private-")||location.hash==="#estate-evidence")history.replaceState(null,"",location.pathname+location.search);
+}
+function jumpToCard(hash){
+ const id=decodeURIComponent(hash.slice(1));const el=document.getElementById(id)||document.getElementById(hash.slice(1));if(!el)return;
+ const card=el.closest(".monitor-card");if(card){byId("search-cards").value="";byId("status-filter").value="";byId("source-filter").value="";byId("freshness-filter").value="";byId("only-pinned").checked=false;byId("show-hidden").checked=true;setView("all");}
+ else if(id==="estate-evidence")setView("estate");else setView("all");
+ el.scrollIntoView({block:"start"});if(card)openDetails(card);
+}
+function initPresentation(){
+ prefs=stored();setPrefs();
+ const nav=byId("section-nav");for(const [id,label] of sections){const b=document.createElement("button");b.type="button";b.dataset.view=id;b.textContent=label;b.onclick=()=>setView(id);nav.append(b);byId("mobile-section").add(new Option(label,id));}
+ for(const [id,label] of Object.entries(states))byId("status-filter").add(new Option(label,id));
+ byId("mobile-section").onchange=e=>setView(e.target.value);
+ for(const key of ["theme","density"])byId(key).onchange=e=>{prefs[key]=e.target.value;savePrefs();setPrefs();};
+ for(const id of ["search-cards","status-filter","source-filter","freshness-filter","only-pinned","show-hidden"])byId(id).addEventListener(id==="search-cards"?"input":"change",applyView);
+ byId("hide-low").onchange=e=>{prefs.hideLow=e.target.checked;savePrefs();applyView();};
+ byId("clear-filters").onclick=()=>{for(const id of ["search-cards","status-filter","source-filter","freshness-filter"])byId(id).value="";byId("only-pinned").checked=false;byId("show-hidden").checked=false;prefs.hideLow=false;savePrefs();setPrefs();applyView();};
+ byId("export-preferences").onclick=()=>{const u=URL.createObjectURL(new Blob([JSON.stringify(cleanPrefs(prefs),null,2)],{type:"application/json"}));const a=document.createElement("a");a.href=u;a.download="monitor-preferences.json";a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);};
+ byId("close-detail").onclick=()=>byId("detail-dialog").close();
+ byId("detail-dialog").addEventListener("close",()=>{byId("detail-body").replaceChildren();if(dialogTrigger?.isConnected)dialogTrigger.focus();dialogTrigger=null;});
+ document.addEventListener("click",e=>{const b=e.target.closest("button[data-detail],button[data-pin],button[data-hide]");if(b){const el=b.closest(".monitor-card"),id=el.dataset.cardId;if(b.hasAttribute("data-detail")){openDetails(el);return;}const key=b.hasAttribute("data-pin")?"pins":"hidden";if(publicIds.has(id)){const set=new Set(prefs[key]);set.has(id)?set.delete(id):set.add(id);prefs[key]=[...set];savePrefs();}else{const set=key==="pins"?privatePins:privateHidden;set.has(id)?set.delete(id):set.add(id);}applyView();return;}
+ const a=e.target.closest('a[href^="#card-"],a[href="#estate-evidence"],a[href^="#public-group-"],a[href^="#private-group-"]');if(a){e.preventDefault();jumpToCard(a.getAttribute("href"));}
+ });
+ setView("overview");window.addEventListener("hashchange",()=>{if(location.hash.startsWith("#card-")||location.hash==="#estate-evidence")jumpToCard(location.hash);});
+}
+
+initPresentation();mountLock();byId("refresh").onclick=refresh;
 refresh();
-setInterval(()=>{if(document.visibilityState==="visible"){renderOverview();if(Date.now()>=nextCheck&&!busy)refresh();}},15000);
+setInterval(()=>{if(document.visibilityState==="visible"){renderOverview();applyView();if(Date.now()>=nextCheck&&!busy)refresh();}},15000);
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&Date.now()>=nextCheck&&!busy)refresh();});
 </script></body></html>

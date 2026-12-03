@@ -51,7 +51,7 @@ jobs:
       - uses: actions/setup-node@v4
         with: {node-version: 22}
       - run: npx -y tsx --test scripts/dashboards.test.ts scripts/inkbird.test.ts
-      - run: node --test scripts/cards.test.mjs
+      - run: node --test scripts/cards.test.mjs scripts/presentation.test.mjs
       - run: npx -y tsx scripts/snapshot.ts
       - uses: actions/upload-pages-artifact@v3
         with: {path: site}
