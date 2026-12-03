@@ -50,6 +50,8 @@ async function connectedAccountCards(): Promise<any[]> {
     add("render","Render service estate","Hosting",[["services","Services"],["suspended","Suspended"],["notSuspended","Not suspended (not an uptime test)"],["staticSites","Static sites"],["webServices","Web services"]]);
     add("tasks","ChatGPT scheduled tasks","Personal",[["active","Enabled tasks"],["upcoming","Enabled tasks with a next run"]]);
     add("elevenagents","ElevenLabs voice agents (owned)","Personal",[["agents","Owned agents"],["calls7d","Calls in last 7 days"]]);
+    add("gmailTopics","Gmail activity (subject matches, 30 days)","Personal",[["receipts30d","Receipt, invoice or order-confirmation messages"],["delivery30d","Tracking, shipment or delivery messages"],["subscriptions30d","Subscription or renewal messages"]]);
+    add("railwayDeployments","Railway services and recent deployments","Hosting",[["services","Services"],["environments","Environments"],["recentDeployments","Recent deployment records (up to 20)"],["recentSuccessful","Successful in returned deployment records"],["recentFailedOrCrashed","Failed or crashed in returned records"]]);
     return cards;
   } catch { console.warn("Connected account aggregate feed unavailable"); return []; }
 }
