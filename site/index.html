@@ -26,6 +26,10 @@ import {mountAnalytics} from "./analytics.mjs";
 import {estateLabels,estatePage,estateTable} from "./quality.mjs";
 import {endpointSeries} from "./endpoint-history.mjs";
 mountAnalytics(document,drawSeries);
+// WebKit zoom fallback: measure the actual layout box, not visual viewport or screen pixels.
+const updateLayout=()=>{const width=document.body.clientWidth;document.body.dataset.layout=width<=380?"narrow":width<=760?"compact":width<=1100?"medium":"wide";};
+if(typeof ResizeObserver!=="undefined")new ResizeObserver(updateLayout).observe(document.body);
+window.addEventListener("resize",updateLayout,{passive:true});updateLayout();
 import {partitionCards,counts,states,instant,attentionModel,normalizeTimedRows,uniqueCards,finite,publicIds} from "./monitor-contract.mjs";
 import {sections,sectionOf,matchCard,cleanPrefs,defaultPrefs,sourceName,stateIcon} from "./presentation.mjs";
 import {selection,windowFor,shiftSelection,sydneyDate,sydneyHour,historicalView} from "./history-nav.mjs";
