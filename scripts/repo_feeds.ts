@@ -120,7 +120,7 @@ export async function repoFeeds(): Promise<ProbeResult[]> {
     ]);
     const all: any[] = [...pub.projects, ...priv.projects];
     const count = (st: string) => all.filter((p) => p.status === st).length;
-    const mon = new Set(MONITOR_REPOS().map((r) => r.toLowerCase()));
+    const mon = new Set((await MONITOR_REPOS()).map((r) => r.toLowerCase()));
     const covers = (p: any) => mon.has(String(p.repo).toLowerCase()) || (p.alsoRepos ?? []).some((a: string) => mon.has(a.toLowerCase()));
     const liveish = all.filter((p) => p.status === "live" || p.status === "protected");
     const covered = liveish.filter(covers).length;
@@ -135,9 +135,9 @@ export async function repoFeeds(): Promise<ProbeResult[]> {
         { label: "Canonical register size", value: all.length },
         { label: "Live / protected", value: `${count("live")} / ${count("protected")}` },
         { label: "Private / none / stale", value: `${count("private")} / ${count("none")} / ${count("stale")}` },
-        { label: "Live sites tracked by Josh Monitor", value: `${covered} of ${liveish.length}`, pct: Math.round((covered / liveish.length) * 100) },
+        { label: "Live sites in canonical probe scope", value: `${covered} of ${liveish.length}`, pct: Math.round((covered / liveish.length) * 100) },
         { label: "Monitor repos missing from register", value: notCanon },
-        { label: "Rule", value: "JoshHub owns the register; Josh Monitor keeps only a curated dashboard overlay with evidence notes" },
+        { label: "Rule", value: "JoshHub owns the register and historical route evidence; Josh Monitor measures its records" },
       ],
     };
   });

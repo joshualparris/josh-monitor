@@ -15,8 +15,9 @@ try { auto = JSON.parse(process.env.MONITOR_AUTO_JSON || "{}").cards ?? []; } ca
 const autoIds = new Set(auto.map((c: any) => c.id));
 extra = [...auto, ...extra.filter((c: any) => !autoIds.has(c.id))];
 const priv = [...extra, ...all.filter((r) => ["Fleet", "Code", "Hosting", "Personal"].includes(r.group)).map(short)];
-const dash = await probeDashboards().catch(() => null);
-if (dash) priv.push({ id: "dashboards", group: "Dashboards", name: "Dashboard of dashboards", status: "ok", summary: dash.summary, metrics: [], ms: 0, dash: dash.rows } as any);
+const dash = await probeDashboards().catch(e => {console.warn("Canonical dashboard probes unavailable: "+String(e?.message??"unknown").slice(0,100));return null;});
+priv.push({id:"dashboards",group:"Dashboards",name:"Canonical estate monitoring",status:dash?"ok":"warn",summary:dash?.summary??"Canonical registry unavailable; no current results.",metrics:[],ms:0,generatedAt:dash?.generatedAt??new Date().toISOString(),dash:dash?.rows??[]} as any);
+if(dash)console.log(dash.summary);
 const pub = all.filter((r) => !["Fleet", "Code", "Hosting", "Personal"].includes(r.group)).map(short);
 writeFileSync("site/data.json", JSON.stringify({ generatedAt: new Date().toISOString(), results: pub }, null, 1));
 

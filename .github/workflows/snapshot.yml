@@ -44,6 +44,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: {node-version: 22}
+      - run: npx -y tsx --test scripts/dashboards.test.ts
       - run: npx -y tsx scripts/snapshot.ts
       - uses: actions/upload-pages-artifact@v3
         with: {path: site}

@@ -1,143 +1,90 @@
-/* Dashboard of dashboards: every dashboard/app Josh has built, with a live check and a link.
-   Entry: [category, name, website url | null, repo "owner/name" | null, link-only url | null]
-   - website url is fetched (up / locked / down); repo is looked up on GitHub (last push, archived, missing);
-   - link-only is shown as a link but not probed (e.g. a folder inside a repo already probed). */
-type E = [string, string, string | null, string | null, string | null];
+/* JoshHub registry is the only project catalogue. This service measures it and publishes only encrypted results. */
+import { isIP } from "node:net";
 const GH = "https://github.com/";
-const P = "Parris-Tech-Services/", J = "joshualparris/";
-const E_: E[] = [
-  ["Personal & life", "JoshHub (Living OS)", null, P + "JoshHub", null],
-  ["Personal & life", "JoshHub (original)", null, J + "JoshHub", null],
-  ["Personal & life", "JoshHub Local", null, P + "JoshHub-Local", null],
-  ["Personal & life", "Josh.AI Personal Intelligence Dashboard", "https://josh-dashboard-black.vercel.app/app/dashboard.html", P + "JoshDashboard", null],
-  ["Personal & life", "JoshDashboard 2", null, J + "JoshDashboard2", null],
-  ["Personal & life", "JoshDashboard 3 (code-quality audit)", null, P + "JoshDashboard3", null],
-  ["Personal & life", "JoshDashboard 4 (security & plugins)", null, J + "JoshDashboard4", null],
-  ["Personal & life", "LifeHub Dashboard", null, P + "lifehubdashboard", null],
-  ["Personal & life", "LifeHub (original, now an RPG)", null, P + "LifeHub", null],
-  ["Personal & life", "Parris Life Dashboard", null, P + "Parris-Life-Dashboard", null],
-  ["Personal & life", "JoshHub Apps catalogue", "https://josh-hub-96no.vercel.app/apps", null, null],
-  ["Personal & life", "JoshMemory Deployments", "https://joshualparris.github.io/JoshMemory/deployments.html", J + "JoshMemory", null],
-  ["Data & productivity", "Trace (Personal Analytics Studio)", null, P + "Trace", null],
-  ["Data & productivity", "JoshPlatform", null, P + "JoshPlatform", null],
-  ["Data & productivity", "Waypoint", null, P + "Waypoint", null],
-  ["Data & productivity", "ClearCore", null, P + "ClearCore", null],
-  ["Data & productivity", "Realms Atlas", null, J + "realms-atlas", null],
-  ["Data & productivity", "MSPQuest / JoshHub", null, P + "MSPQuest-JoshHub", null],
-  ["Data & productivity", "JoshProfile (original dashboard, succeeded by Trace)", "https://josh-dashboard-black.vercel.app/app/dashboard.html", P + "JoshDashboard", null],
-  ["Data & productivity", "Trace Personal History (Vercel project)", "https://trace-personal-history.vercel.app/", P + "Trace", null],
-  ["Data & productivity", "ChatGPT History Browser (local Streamlit + SQLite)", null, P + "ChatGPT-History-Browser", null],
-  ["Data & productivity", "Josh's Drive Map v5 (canonical)", null, null, "https://drive.google.com/file/d/1my1rUiVf678-5d8fLk02o9xGxll8gnTH/view"],
-  ["Data & productivity", "Josh's Drive Map v3", null, null, "https://drive.google.com/file/d/10L--84tA0z_cFy3JumtZkewO6468vNpY/view"],
-  ["Data & productivity", "Josh HTML Website Archive (master index)", null, null, "https://drive.google.com/file/d/1Ibm0bpjNvg3Vb3WhGcR_35hdOwpfgfIg/view"],
-  ["Data & productivity", "Google Chat Operational Archive (HTML)", null, null, "https://drive.google.com/file/d/1iKiM5Vwq2gPTgO0pzO8wEl-W9iQR6nFH/view"],
-  ["Health & wellbeing", "HealthLens", "https://health-lens-rust.vercel.app/", P + "HealthLens", null],
-  ["Health & wellbeing", "JoshHealth", null, P + "JoshHealth", null],
-  ["Health & wellbeing", "Earlier Sleep", "https://earlier-sleep.vercel.app/", P + "JoshHealth", null],
-  ["Health & wellbeing", "Compline Sleep", "https://compline-sleep.vercel.app/", null, null],
-  ["Health & wellbeing", "Inkbird Bedroom Climate", "https://parris-tech-services.github.io/DadlanControlCentre/live/inkbird/", P + "DadlanControlCentre", null],
-  ["Health & wellbeing", "JoshHealth HRV Dashboard", null, null, GH + P + "JoshHealth/blob/main/src/components/HrvDashboard.jsx"],
-  ["Health & wellbeing", "JoshHealth Supabase Dashboard", null, null, GH + P + "JoshHealth/blob/main/src/components/SupabaseDashboard.jsx"],
-  ["Health & wellbeing", "Health Data Manager", null, P + "Health-Data-Manager", null],
-  ["Health & wellbeing", "Sleepy", null, J + "Sleepy", null],
-  ["Health & wellbeing", "HeartCalm", null, P + "HeartCalm", null],
-  ["Health & wellbeing", "Gentle Movement", null, P + "GentleMovement", null],
-  ["Health & wellbeing", "Cold & Flu App", null, P + "ColdFluApp", null],
-  ["Health & wellbeing", "FaithHub", null, P + "FaithHub", null],
-  ["Health & wellbeing", "HealthLens 60-day dashboard (private HTML)", null, null, null],
-  ["Health & wellbeing", "Health Connect Deep Analysis (HTML)", null, null, "https://drive.google.com/file/d/1MiXFCDJY-dOb5Y8xuIGyG8Ct4j2RtOjy/view"],
-  ["Finance & household", "Parris Family Financial Dashboard", "https://parris-finance-insights-private.vercel.app/", null, null],
-  ["Finance & household", "Parris Budget App", "https://parris-budget-app-delta.vercel.app/dashboard", P + "ParrisBudgetApp", null],
-  ["Finance & household", "Financial Archive", "https://parris-budget-app-delta.vercel.app/finance-archive", null, null],
-  ["Finance & household", "Parris Dubbo Mover (+ property comparison)", null, P + "pdm-parris-dubbo-mover", null],
-  ["Finance & household", "UPA Financial Atlas", "https://upa-financial-atlas.vercel.app/", null, null],
-  ["IT, infrastructure & AI", "DadLAN Control Centre", null, P + "DadlanControlCentre", null],
-  ["IT, infrastructure & AI", "ForgeGrid Coordinator", null, P + "ForgeGrid", null],
-  ["IT, infrastructure & AI", "ForgeGrid Compute Monitor", null, null, GH + P + "ForgeGrid/tree/main/scripts/compute-monitor"],
-  ["IT, infrastructure & AI", "AutoPatch Cloud", "https://autopatch-cloud-enrolment.parris-neathaustralia.workers.dev/dashboard", null, null],
-  ["IT, infrastructure & AI", "AutoPatch AI", null, null, GH + J + "JoshDashboard4/tree/main/security/autopatch-ai"],
-  ["IT, infrastructure & AI", "AntiSlop Quality Dashboard", null, P + "AntiSlop", null],
-  ["IT, infrastructure & AI", "Plugin Mission Control", "https://plugin-mission-control.vercel.app/", J + "JoshDashboard4", null],
-  ["IT, infrastructure & AI", "Josh Monitor (this page)", "https://joshualparris.github.io/josh-monitor/", J + "josh-monitor", null],
-  ["IT, infrastructure & AI", "FurMark GPU History", null, P + "furmark-history", null],
-  ["IT, infrastructure & AI", "LLM Accountability GUI", null, P + "LLMAccountability", null],
-  ["IT, infrastructure & AI", "DadLAN Local Qwen (local only)", null, null, null],
-  ["Business & education", "AssetFlow E-waste Dashboard", "https://dubbo-ewaste-app.vercel.app/dashboard", J + "DubboEwaste", null],
-  ["Business & education", "Repair Cafe Volunteer Hub", "https://dubbo-ewaste-app.vercel.app/repair-cafe-volunteers/", null, null],
-  ["Business & education", "Repair Cafe Contacts", "https://dubbo-ewaste-app.vercel.app/repair-cafe-volunteers/contacts", null, null],
-  ["Business & education", "AvancePD Dashboard", null, P + "AvancePD", null],
-  ["Business & education", "DCS Companion", null, P + "DCSCompanion", null],
-  ["Business & education", "DCS Professional Development", null, P + "DCSProfessionalDevelopment", null],
-  ["Business & education", "DCS Prep Hub", "https://dcs-prep.vercel.app/", null, null],
-  ["Business & education", "KaseyaFieldOps", null, P + "KaseyaFieldOps", null],
-  ["Business & education", "WorkPlanner", null, P + "WorkPlanner", null],
-  ["Business & education", "WorkApp", null, P + "WorkApp", null],
-  ["Health & wellbeing", "Costochondritis, Gluten, Dairy & Pain Flares (research site)", null, null, null],
-  ["Health & wellbeing", "Daily Management Plan", null, null, null],
-  ["Health & wellbeing", "Diet & Chest-Wall Pain Evidence Review", null, null, null],
-  ["Health & wellbeing", "Integrated Daily Treatment Map", null, null, null],
-  ["Gaming & creative", "ElodinDeepLore Canon Dossier", null, null, null],
-  ["Gaming & creative", "ElodinDeepLore Corrected Landing Page", null, null, null],
-  ["Gaming & creative", "Royal Court Crawler Ledger", null, null, null],
-  ["Data & productivity", "Trace JoshProfile snapshot (trace.profile.v1 JSON)", null, null, null],
-  ["IT, infrastructure & AI", "DadLAN Subnet Lab (Render static)", "https://dadlan-subnet-lab.onrender.com", P + "DadlanControlCentre", null],
-  ["Personal & life", "JoshHub backup (Render, free web service)", null, null, "https://joshhub-backup.onrender.com"],
-  ["Business & education", "AssetFlow backup (Render, free web service)", null, null, "https://assetflow-backup.onrender.com"],
-  ["Finance & household", "Parris Dubbo Mover app (Render, free web service)", null, null, "https://parrisdubbomoverapp-main.onrender.com"],
-  ["Gaming & creative", "JoshRS Bot Fleet Dashboard", null, P + "JoshRS", null],
-  ["Gaming & creative", "Repository Town Driving Dashboard", "https://parris-tech-services.github.io/Repository-town/", J + "JoshMemory", null],
-  ["Gaming & creative", "Campaign Copilot", null, P + "campaign-copilot", null],
-  ["Gaming & creative", "Republic of Parristan Administration", "https://republic-of-parristan-gazette.joshualparris.chatgpt.site/administration", null, null],
-  ["Gaming & creative", "Parristan Intranet", "https://parristan-intranet.joshualparris.chatgpt.site/", null, null],
-  ["Gaming & creative", "Alfie's D&D / Three-Layer RPG continuity", "https://3layers-puce.vercel.app/", P + "alfie", null],
-];
-
-// Private repos whose "homepage" setting points at a Pages address that does not exist (Pages needs a paid plan for private repos).
-const NO_SITE = new Set([P + "JoshHub-Local", P + "Parris-Life-Dashboard", J + "realms-atlas", J + "Sleepy"]);
-
-// Evidence notes (checked 2026-12-03). Shown in front of the live-check text.
-const NOTES: Record<string, string> = {
-  "JoshHub backup (Render, free web service)": "Render service joshhub-backup (not suspended); free tier sleeps when idle, so not probed",
-  "AssetFlow backup (Render, free web service)": "Render service assetflow-backup; free tier sleeps when idle, so not probed",
-  "Parris Dubbo Mover app (Render, free web service)": "Render service ParrisDubboMoverApp-Main; free tier sleeps when idle, so not probed",
-  "DadLAN Subnet Lab (Render static)": "Render static site dadlan-subnet-lab",
-  "Costochondritis, Gluten, Dairy & Pain Flares (research site)": "2026-06-28, recovered from the 2026-06-29 HTML archive (all 10 sites decoded, sha256 verified), local copy in the private recovery zip; not browser-tested; sha256 bb31f22a",
-  "Daily Management Plan": "2026-06-29, recovered from the 2026-06-29 HTML archive (all 10 sites decoded, sha256 verified), local copy in the private recovery zip; not browser-tested; sha256 dd06ef48",
-  "Diet & Chest-Wall Pain Evidence Review": "2026-06-29, recovered from the 2026-06-29 HTML archive (all 10 sites decoded, sha256 verified), local copy in the private recovery zip; not browser-tested; sha256 212ff7b5",
-  "Integrated Daily Treatment Map": "2026-06-29, recovered from the 2026-06-29 HTML archive (all 10 sites decoded, sha256 verified), local copy in the private recovery zip; not browser-tested; sha256 c541420a",
-  "ElodinDeepLore Canon Dossier": "2026-04-14, recovered from the 2026-06-29 HTML archive (all 10 sites decoded, sha256 verified), local copy in the private recovery zip; not browser-tested; sha256 061afdef",
-  "ElodinDeepLore Corrected Landing Page": "2026-06-29, recovered from the 2026-06-29 HTML archive (all 10 sites decoded, sha256 verified), local copy in the private recovery zip; not browser-tested; sha256 2a588305",
-  "Royal Court Crawler Ledger": "2026-06-18, recovered from the 2026-06-29 HTML archive (all 10 sites decoded, sha256 verified), local copy in the private recovery zip; not browser-tested; sha256 a86393de",
-  "Trace JoshProfile snapshot (trace.profile.v1 JSON)": "historical aggregate snapshot, 28 KB, sha256 70b235c1; local copy in recovery zip; not live data",
-  "Earlier Sleep": "Vercel project earlier-sleep, READY, public",
-  "Compline Sleep": "Vercel project compline-sleep, READY, public",
-  "Plugin Mission Control": "Vercel project plugin-mission-control; behind Vercel login",
-  "JoshProfile (original dashboard, succeeded by Trace)": "successor: Trace (docs/JOSHPROFILE_TRACE_UNIFICATION.md); original app/dashboard.html + data.json",
-  "Trace Personal History (Vercel project)": "Vercel project trace-personal-history; behind Vercel login",
-  "ChatGPT History Browser (local Streamlit + SQLite)": "private repo, local-first tool, no hosted site",
-  "Josh's Drive Map v5 (canonical)": "original recovered: Drive file (work account), sign-in needed",
-  "Josh's Drive Map v3": "original recovered: Drive file (work account)",
-  "Josh HTML Website Archive (master index)": "7.6 MB in Drive (work account); QA_PATCHED_V2 copy recovered from ChatGPT Library into the private recovery zip; 10 embedded sites listed in this registry",
-  "Google Chat Operational Archive (HTML)": "original recovered: Drive file (work account) and archive copy, sha256 6dff9482",
-  "Health Connect Deep Analysis (HTML)": "Drive file health_connect_interactive_analysis.html (5.4 MB)",
-  "HealthLens 60-day dashboard (private HTML)": "original recovered 2026-12-03 (4.94 MB, 2026-11-13 report, sha256 fa7fffbc); local copy in the private recovery zip, contains personal health data, not published",
-  "DadLAN Local Qwen (local only)": "source recovered: ForgeGrid internal/ui/dashboard/llm/index.html, last at commit 3011b2b (2026-09-17) on branch feature/qwen-assistant-v2; not on main; needs the ForgeGrid coordinator running (authenticated, local)",
-};
-
-/** Repos the curated dashboard list tracks; used to measure drift against the canonical JoshHub registry. */
-export const MONITOR_REPOS = (): string[] => E_.map((e) => e[3]).filter((r): r is string => !!r);
-
-export type DashRow = { cat: string; name: string; url?: string; repoUrl?: string; live: "up" | "locked" | "down" | "repo" | "missing" | "none"; note: string; ms?: number };
-
-async function site(url: string) {
-  const t = Date.now();
+const HUB = "Parris-Tech-Services/JoshHub";
+type Project = { id: string; repo: string; category: string; name: string; url: string; status: string; partition: string; sensitive?: boolean; isPrivate?: boolean };
+type Historical = { category: string; name: string; url: string | null; repo: string | null; kind: string; projectId?: string; note?: string };
+type Target = { cat: string; name: string; url?: string; repo?: string; projectId?: string; kind: "site" | "repo" | "link"; note?: string };
+export function publicUrl(value: unknown): string | undefined {
+  if (typeof value !== "string" || value.length > 2048) return;
   try {
-    const r = await fetch(url, { redirect: "follow", signal: AbortSignal.timeout(9000), headers: { "user-agent": "josh-monitor/1.0" } });
-    const ms = Date.now() - t;
-    if (r.status < 400) return { live: "up" as const, note: `up (${r.status}, ${ms} ms)`, ms };
-    if (r.status === 401 || r.status === 403) return { live: "locked" as const, note: `up but locked (${r.status})`, ms };
-    return { live: "down" as const, note: `down (HTTP ${r.status})`, ms };
-  } catch (e: any) { return { live: "down" as const, note: `unreachable (${String(e?.name ?? e).slice(0, 24)})` }; }
+    const u = new URL(value);
+    if (u.protocol !== "https:" || u.username || u.password || u.port || isIP(u.hostname.replace(/^\[|\]$/g,"")) || !u.hostname.includes(".") || /(?:^|\.)(localhost|local|internal|invalid|test)$/.test(u.hostname)) return;
+    u.hash = "";
+    return u.href;
+  } catch { return; }
+}
+const urlKey = (value: string) => value.replace(/\/$/, "");
+const validRepo = (value: unknown): value is string => typeof value === "string" && /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(value);
+async function json(path: string, raw = false) {
+  const token = process.env.MONITOR_GH_TOKEN;
+  if (!token) throw new Error("Canonical registry token unavailable");
+  const r = await fetch("https://api.github.com/repos/" + path, { headers: { authorization: "Bearer " + token, accept: raw ? "application/vnd.github.raw+json" : "application/vnd.github+json" }, redirect: "error", signal: AbortSignal.timeout(20000) });
+  if (!r.ok) throw new Error("Canonical registry GitHub HTTP " + r.status);
+  const body = await r.text();
+  if (body.length > 3000000) throw new Error("Canonical registry response too large");
+  return JSON.parse(body);
+}
+let cached: Promise<{projects: Project[]; history: Historical[]; revision: string}> | undefined;
+export function loadCanonicalRegistry() {
+  if (!cached) cached = (async () => {
+    const head = await json(HUB + "/git/ref/heads/main");
+    const revision = head?.object?.sha;
+    if (!/^[a-f0-9]{40}$/.test(revision)) throw new Error("Invalid registry revision");
+    const raw = (file: string) => json(HUB + "/contents/src/data/" + file + "?ref=" + revision, true);
+    const [pub, priv, h] = await Promise.all([raw("project-registry-public.json"),raw("project-registry-private.json"),raw("dashboard-historical-targets.json")]);
+    const checked = (v: any, partition: string): Project[] => {
+      if (v?.schemaVersion !== "1" || !Array.isArray(v.projects) || v.projects.length > 1000) throw new Error("Invalid registry partition");
+      for (const p of v.projects) if (!validRepo(p.repo) || typeof p.id !== "string" || typeof p.name !== "string" || typeof p.category !== "string" || typeof p.url !== "string" || p.partition !== partition || (partition === "public" && (p.sensitive || p.isPrivate))) throw new Error("Invalid project record");
+      return v.projects;
+    };
+    const projects = [...checked(pub,"public"),...checked(priv,"private")];
+    if (!projects.length || new Set(projects.map(p=>p.id)).size !== projects.length || h?.schemaVersion !== "1" || !Array.isArray(h.targets) || h.targets.length > 500) throw new Error("Invalid registry or evidence");
+    for (const x of h.targets) if (typeof x.name !== "string" || typeof x.category !== "string" || !["site","source","artifact","link"].includes(x.kind) || (x.url !== null && typeof x.url !== "string") || (x.repo !== null && !validRepo(x.repo))) throw new Error("Invalid historical evidence");
+    return { projects, history: h.targets as Historical[], revision };
+  })();
+  return cached;
+}
+export const MONITOR_REPOS = async (): Promise<string[]> => (await loadCanonicalRegistry()).projects.map(p=>p.repo);
+export function targetsFor(projects: Project[], history: Historical[]): Target[] {
+  const result: Target[] = projects.map(p=>({cat:"Estate · "+p.category,name:p.name,url:publicUrl(p.url),repo:p.repo,projectId:p.id,kind:publicUrl(p.url)?"site":"repo"}));
+  const byRepo = new Map(projects.map(p=>[p.repo.toLowerCase(),p.id]));
+  for (const h of history) {
+    const projectId = h.projectId ?? (h.repo ? byRepo.get(h.repo.toLowerCase()) : undefined);
+    const url = publicUrl(h.url);
+    const match = projectId && url && h.kind==="site" ? result.find(t=>t.projectId===projectId && t.url && urlKey(t.url)===urlKey(url)) : undefined;
+    if (match) { if(h.note) match.note=[match.note,h.note].filter(Boolean).join("; ").slice(0,1500); continue; }
+    result.push({cat:h.category,name:h.name,url,repo:h.repo??undefined,projectId,kind:h.kind==="site"&&url?"site":"link",note:h.note});
+  }
+  return result;
+}
+export function httpState(status: number, final: string): "up"|"locked"|"none"|"down" {
+  const u = new URL(final);
+  if (status===401 || status===403 || u.hostname==="accounts.google.com" || /\/login(?:\/|$)|\/sign-?in(?:\/|$)|\/sso-api(?:\/|$)/i.test(u.pathname)) return "locked";
+  if (status===429) return "none";
+  return status>=200 && status<300?"up":"down";
+}
+async function limited<T,R>(items:T[], limit:number, fn:(x:T)=>Promise<R>):Promise<R[]> {
+  const out:R[]=new Array(items.length); let cursor=0;
+  await Promise.all(Array.from({length:Math.min(items.length,limit)},async()=>{for(;;){const i=cursor++;if(i>=items.length)return;out[i]=await fn(items[i]);}}));
+  return out;
+}
+export type DashRow = { cat: string; name: string; url?: string; repoUrl?: string; live: "up" | "locked" | "down" | "repo" | "missing" | "none"; note: string; ms?: number; projectId?: string };
+
+async function site(initial: string) {
+  const t=Date.now(), signal=AbortSignal.timeout(12000);
+  try {
+    let url=initial;
+    for(let i=0;i<5;i++){
+      const r=await fetch(url,{redirect:"manual",signal,headers:{"user-agent":"josh-monitor/2.0"}});
+      await r.body?.cancel().catch(()=>{});
+      const loc=r.headers.get("location");
+      if(r.status>=300&&r.status<400&&loc){const next=publicUrl(new URL(loc,url).href);if(!next)return {live:"none" as const,note:"Redirect not eligible for public probe"};url=next;continue;}
+      const live=httpState(r.status,url);
+      return {live,note:live==="none"?"Rate limited; unverified (HTTP 429)":live+" (HTTP "+r.status+")",ms:Date.now()-t};
+    }
+    return {live:"none" as const,note:"Redirect limit reached"};
+  }catch(e:any){return {live:"down" as const,note:"Unreachable or timeout ("+String(e?.name??"error").slice(0,24)+")"};}
 }
 
 async function repo(full: string) {
@@ -154,22 +101,18 @@ async function repo(full: string) {
   } catch { return { live: "down" as const, note: "GitHub unreachable" }; }
 }
 
-export async function probeDashboards(): Promise<{ rows: DashRow[]; summary: string }> {
-  const rows: DashRow[] = await Promise.all(E_.map(async ([cat, name, url, rp, link]) => {
-    const g: any = rp ? await repo(rp) : null;
-    const repoUrl = rp ? GH + rp : undefined;
-    // The live site: explicit URL, else the repo's homepage, else its GitHub Pages address.
-    const siteUrl = url ?? (rp && NO_SITE.has(rp) ? null : g?.home ?? g?.pages) ?? null;
-    if (siteUrl) {
-      const st = await site(siteUrl);
-      return { cat, name, url: siteUrl, repoUrl, live: st.live, note: (NOTES[name] ? NOTES[name] + "; " : "") + st.note + (g ? "; " + g.note : ""), ms: (st as any).ms };
-    }
-    if (g) return { cat, name, url: repoUrl, repoUrl, live: g.live, note: (NOTES[name] ? NOTES[name] + "; " : "") + (g.live === "repo" ? (NO_SITE.has(rp!) ? "private repo, no live site yet; " : "no live site found, repo only; ") + g.note : g.note) };
-    return { cat, name, url: link ?? undefined, live: "none" as const, note: NOTES[name] ?? (link ? "link only (inside another repo)" : "no link yet (historical or local)") };
-  }));
-  const c = (f: (r: DashRow) => boolean) => rows.filter(f).length;
-  const sites = c((r) => r.live === "up" || r.live === "locked");
-  const bad = c((r) => r.live === "down" || r.live === "missing");
-  const repoOnly = c((r) => r.live === "repo");
-  return { rows, summary: `${rows.length} dashboards · ${sites} live sites · ${repoOnly} repo only · ${bad} down or missing · ${c((r) => r.live === "none")} local copy or no hosted link` };
+export async function probeDashboards(): Promise<{ rows: DashRow[]; summary: string; generatedAt: string }> {
+  const {projects,history,revision}=await loadCanonicalRegistry();
+  const targets=targetsFor(projects,history);
+  const urls=[...new Map(targets.filter(x=>x.kind==="site"&&x.url).map(x=>[urlKey(x.url!),x.url!])).values()];
+  const repos=[...new Set(targets.filter(x=>x.kind==="repo"&&x.repo).map(x=>x.repo!))];
+  const [webResults,repoResults]=await Promise.all([limited(urls,8,site),limited(repos,5,repo)]);
+  const byUrl=new Map(urls.map((url,i)=>[urlKey(url),webResults[i]])),byRepo=new Map(repos.map((name,i)=>[name,repoResults[i]]));
+  const rows:DashRow[]=targets.map(x=>{
+    const p=x.kind==="site"&&x.url?byUrl.get(urlKey(x.url)):x.kind==="repo"&&x.repo?byRepo.get(x.repo):undefined;
+    return {cat:x.cat,name:x.name,projectId:x.projectId,url:x.url,repoUrl:x.repo?GH+x.repo:undefined,live:p?.live??"none",note:[x.note,p?.note??"Historical/local source; not an HTTP probe"].filter(Boolean).join("; ").slice(0,1950),ms:p&&"ms" in p?p.ms:undefined};
+  });
+  const n=(state:string)=>webResults.filter(r=>r.live===state).length;
+  const summary=projects.length+" canonical projects · "+urls.length+" unique HTTP targets · "+n("up")+" reachable · "+n("locked")+" protected · "+n("down")+" failed · "+n("none")+" unverified · "+history.length+" historical observations · registry "+revision.slice(0,7);
+  return {rows,summary,generatedAt:new Date().toISOString()};
 }
