@@ -30,6 +30,7 @@ export interface ProbeResult {
   collectedAt?: string;
   sourcePublishedAt?: string;
   freshForMs?: number;
+  securityIssues?: {repo:string;number:number;severity:string;packageName:string;createdAt:string;url:string}[];
 }
 
 const TIMEOUT_MS = 12_000;
@@ -98,7 +99,7 @@ export function action1() {
     const reboot = items.filter((e) => String(e.reboot_required ?? "").toLowerCase() === "yes").length;
     const needsUpdates = items.filter((e) => /missing|pending|available/i.test(String(e.update_status ?? ""))).length;
     const seenMs = (e: any) => { const m = String(e.last_seen ?? "").match(/(\d{4})-(\d\d)-(\d\d)_(\d\d)-(\d\d)-(\d\d)/); return m ? Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]) : 0; };
-    const stale7 = items.filter((e) => Date.now() - seenMs(e) > 7 * 864e5).length;
+    const stale7 = items.filter((e) => seenMs(e)>0&&Date.now() - seenMs(e) > 7 * 864e5).length;
     const onlineNames = items.filter((e) => String(e.status ?? "").toLowerCase() === "connected").map((e) => e.name).join(", ");
     const endpointMetrics: Metric[] = items.slice(0, 50).filter(e=>typeof e.name==="string" && e.name.length>0).map(e=>{
       const lastSeen=seenMs(e);
@@ -115,6 +116,7 @@ export function action1() {
     const metrics: Metric[] = [
       { label: "Endpoints", value: total },
       { label: "Online", value: `${online}/${total}`, pct: total ? (online / total) * 100 : 0 },
+      {label:"Connected endpoints",value:online}, {label:"Disconnected endpoints",value:items.filter(e=>String(e.status??"").toLowerCase()==="disconnected").length},{label:"Unknown or other endpoint state",value:items.filter(e=>!["connected","disconnected"].includes(String(e.status??"").toLowerCase())).length},
       { label: "Reboot required", value: reboot },
       { label: "Endpoints needing updates", value: needsUpdates },
       { label: "Not seen for 7+ days", value: stale7 },
@@ -476,21 +478,25 @@ export function github() {
         getJson(`https://api.github.com/repos/${r.full_name}/dependabot/alerts?state=open&per_page=100`, { headers: h }).catch(() => null),
       ]);
       const last = run?.body?.workflow_runs?.[0];
-      const alerts: any[] = Array.isArray(al?.body) ? (al!.body as any) : [];
-      return { name:r.full_name as string, failing:last?.conclusion==="failure"&&Date.now()-new Date(last.created_at).getTime()<14*864e5, alertCoverage:al?.res.ok===true&&Array.isArray(al.body), ciCoverage:run?.res.ok===true&&Array.isArray(run.body?.workflow_runs), truncated:alerts.length>=100, crit:alerts.filter(a=>a.security_advisory?.severity==="critical").length,high:alerts.filter(a=>a.security_advisory?.severity==="high").length,medium:alerts.filter(a=>a.security_advisory?.severity==="medium").length,low:alerts.filter(a=>a.security_advisory?.severity==="low").length };
+      const alerts: any[] = al?.res.ok&&Array.isArray(al.body) ? [...al.body] : [];
+      let more=Boolean(al?.res.headers.get("link")?.includes('rel="next"')),page=1,complete=al?.res.ok===true&&Array.isArray(al.body);
+      while(more&&page<3){page++;const next=await getJson(`https://api.github.com/repos/${r.full_name}/dependabot/alerts?state=open&per_page=100&page=${page}`,{headers:h}).catch(()=>null);if(!next?.res.ok||!Array.isArray(next.body)){complete=false;break;}alerts.push(...next.body);more=Boolean(next.res.headers.get("link")?.includes('rel="next"'));}
+      const issues=alerts.filter(a=>Number.isSafeInteger(a.number)&&a.number>0&&["critical","high","medium","low"].includes(a.security_advisory?.severity)&&Number.isFinite(Date.parse(a.created_at))).map(a=>({repo:r.full_name as string,number:a.number,severity:a.security_advisory.severity,packageName:String(a.dependency?.package?.name??"Not reported").slice(0,120),createdAt:a.created_at,url:`https://github.com/${r.full_name}/security/dependabot/${a.number}`}));
+      return { name:r.full_name as string, failing:last?.conclusion==="failure"&&Date.now()-new Date(last.created_at).getTime()<14*864e5, alertCoverage:al?.res.ok===true&&Array.isArray(al.body), ciCoverage:run?.res.ok===true&&Array.isArray(run.body?.workflow_runs), truncated:!complete||more,issues, crit:alerts.filter(a=>a.security_advisory?.severity==="critical").length,high:alerts.filter(a=>a.security_advisory?.severity==="high").length,medium:alerts.filter(a=>a.security_advisory?.severity==="medium").length,low:alerts.filter(a=>a.security_advisory?.severity==="low").length };
     }));
     const failing = rows.filter((r) => r.failing);
     const crit=rows.reduce((n,r)=>n+r.crit,0),high=rows.reduce((n,r)=>n+r.high,0),covered=rows.filter(r=>r.alertCoverage).length,ciCovered=rows.filter(r=>r.ciCoverage).length,partial=covered<rows.length||ciCovered<rows.length||rows.some(r=>r.truncated);
     return {
       status: (failing.length || crit || partial ? "warn" : "ok") as Status,
-      summary: `${failing.length} observed failing CI · ${covered?crit+" critical / "+high+" high alerts":"alerts unavailable"} · ${covered}/${rows.length} repos returned alerts${partial?" (partial scope)":""}`,
+      summary: `${failing.length} observed failing CI · ${covered?crit+" critical / "+high+" high alerts":"alerts unavailable"} · ${covered}/${rows.length} checked repos returned alerts${partial?" (partial scope)":""} · limited to 40 most recently pushed repositories`,
+      securityIssues:rows.flatMap(r=>r.issues).sort((a,b)=>["critical","high","medium","low"].indexOf(a.severity)-["critical","high","medium","low"].indexOf(b.severity)).slice(0,1000),
       metrics: [
         { label: "Repos checked", value: rows.length },
         { label: "Open issues & pull requests (checked repos)", value: list.reduce((n,r)=>n+(Number.isFinite(r.open_issues_count)?r.open_issues_count:0),0) },
         { label: "Checked repos pushed in last 7 days", value: list.filter(r=>Number.isFinite(Date.parse(r.pushed_at))&&Date.now()-Date.parse(r.pushed_at)<=7*864e5).length },
         { label: "Checked private repos", value: list.filter(r=>r.private===true).length },
         { label: "Failing CI (default branch)", value: failing.length ? failing.slice(0, 6).map((r) => r.name.split("/")[1]).join(", ") : "none" },
-        {label:"Repos with alert response",value:covered}, {label:"Repos with CI response",value:ciCovered}, {label:"Alert responses capped at 100",value:rows.filter(r=>r.truncated).length},
+        {label:"Repos with alert response",value:covered}, {label:"Repos with CI response",value:ciCovered}, {label:"Alert responses incomplete / capped",value:rows.filter(r=>r.truncated).length},
         ...(covered?[{label:"Critical Dependabot alerts",value:crit},{label:"High Dependabot alerts",value:high},{label:"Medium Dependabot alerts",value:rows.reduce((n,r)=>n+r.medium,0)},{label:"Low Dependabot alerts",value:rows.reduce((n,r)=>n+r.low,0)}]:[]),
         ...rows.filter(r=>r.alertCoverage&&(r.crit||r.high||r.medium||r.low)).map(r=>({label:"Security · "+r.name,value:`${r.crit} critical · ${r.high} high · ${r.medium} medium · ${r.low} low${r.truncated?" · capped":""}`})),
       ],

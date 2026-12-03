@@ -24,6 +24,7 @@
 import {renderGroups,renderCard,esc,lineChart,drawSeries,ageLabel,statusOf,timeDetails,renderHistorical,renderCapture,renderEstateAnalytics} from "./cards.mjs";
 import {mountAnalytics} from "./analytics.mjs";
 import {estateLabels,estatePage,estateTable} from "./quality.mjs";
+import {endpointSeries} from "./endpoint-history.mjs";
 mountAnalytics(document,drawSeries);
 import {partitionCards,counts,states,instant,attentionModel,normalizeTimedRows,uniqueCards,finite,publicIds} from "./monitor-contract.mjs";
 import {sections,sectionOf,matchCard,cleanPrefs,defaultPrefs,sourceName,stateIcon} from "./presentation.mjs";
@@ -116,7 +117,7 @@ function mountDashboardFilter(r){
  for(const [v,label] of Object.entries(estateLabels))status.add(new Option(label,v));
  try{check.checked=localStorage.getItem("josh-monitor-deployed-only")!=="false"}catch{}
  const update=()=>{const result=estatePage(all,{query:query.value,status:status.value,sort:sort.value,direction:order.value,page,pageSize:Number(size.value),deployed:check.checked});page=result.page;
-  out.innerHTML=estateTable(result.rows,d.generatedAt??d.publishedAt)+(result.total?"":"<p>No matching evidence.</p>");count.textContent=result.total+" of "+all.length+" entries";byId("estate-page").textContent="Page "+page+" of "+result.pages;prev.disabled=page<=1;next.disabled=page>=result.pages;
+  out.innerHTML=estateTable(result.rows,d.generatedAt??d.publishedAt,d.endpointHistory??[],item=>{const s=endpointSeries(item);return s?lineChart(s):"";})+(result.total?"":"<p>No matching evidence.</p>");count.textContent=result.total+" of "+all.length+" entries";byId("estate-page").textContent="Page "+page+" of "+result.pages;prev.disabled=page<=1;next.disabled=page>=result.pages;
  };
  for(const el of [query,status,sort,order,size,check])el.addEventListener(el===query?"input":"change",()=>{page=1;if(el===check)try{localStorage.setItem("josh-monitor-deployed-only",String(check.checked))}catch{}update();});
  prev.onclick=()=>{page--;update();};next.onclick=()=>{page++;update();};update();

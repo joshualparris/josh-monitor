@@ -108,3 +108,9 @@ body main,main section,main article,main figure,main details,main .card-live{min
 
 /* At high zoom the content area can be narrower than media-query viewport pixels. */
 body main .time-controls>*{min-width:0;max-width:100%}body main .time-controls label input,body main .time-controls label select{min-width:0;width:100%}body main .view-controls>*{min-width:0;max-width:100%}body main .view-controls{flex-wrap:wrap}body main .overview-counts{grid-template-columns:repeat(auto-fit,minmax(min(100%,110px),1fr))}body main .attention-compact span{flex-basis:min(100%,240px)}
+
+/* Container width also responds to CSS zoom, unlike viewport media queries. */
+body{container-type:inline-size}
+@container (max-width:1100px){body .grid>.card{grid-column:span 6}}
+@container (max-width:760px){body .app-shell{display:block}.sidebar{display:none}body main{padding:12px}.view-controls label:first-child{display:grid}.view-controls{position:sticky;top:0;z-index:3;background:var(--bg);padding:6px 0;width:100%}.filter-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}body .grid>.card,body .grid>.monitor-card:has(.mini-chart){grid-column:span 12}.finance-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.finance-row strong{grid-column:1/-1}.card-heading{flex-wrap:wrap}}
+@container (max-width:380px){.filter-grid{grid-template-columns:minmax(0,1fr)}.view-controls label{max-width:100%}.metric{grid-template-columns:minmax(0,1fr);gap:3px}.metric dd{text-align:left}}
