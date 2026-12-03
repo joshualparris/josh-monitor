@@ -729,6 +729,7 @@ async function runAllProbes(): Promise<ProbeResult[]> {
   const [cards, feeds, ...rest] = await Promise.all([
     import("./profile_cards").then((m) => m.profileCards()),
     import("./repo_feeds").then((m) => m.repoFeeds()),
+    import("./inkbird").then(m=>m.inkbird()),
     action1(), github(), vercel(), strava(), withings(), spotify(), pocketSmith(), nightActivity(), adzuna(), healthPipeline(), bushfire(), airQuality(), weather(), waterNsw(), openRouter(), deepSeek(), groqPool(),
     elevenLabs(), cartesia(), streetView(), mapillary(), cloudflare(),
   ]);

@@ -111,8 +111,16 @@ fetch("private.json?"+Date.now()).then(r=>r.json()).then(enc=>{
  const el=document.getElementById("priv");
  el.innerHTML=`<h2>Fleet, code &amp; hosting (passcode)</h2><div class="card lock"><input id="pw" type="password" placeholder="Passcode" autocomplete="current-password"> <button id="go">Unlock</button> <span class="sub" id="pm"></span></div>`;
  document.getElementById("go").onclick=async()=>{try{const r=await unlock(document.getElementById("pw").value,enc);
-  el.innerHTML=""+["Fleet","Code","Hosting","Personal"].map(g=>"<h2>"+g+"</h2><div class='grid'>"+r.filter(x=>x.group===g).map(x=>`<div class="card"><div class="top"><span>${esc(x.name)}</span><span class="st"><span class="dot ${x.status}"></span>${L[x.status]}</span></div><div class="sub">${esc(x.summary)}</div>`+x.metrics.map(m=>`<div><div class="row"><span>${esc(m.label)}</span><span>${esc(m.value)}</span></div>${m.pct!=null?`<div class="bar"><i style="width:${Math.max(0,Math.min(100,m.pct))}%"></i></div>`:""}</div>`).join("")+"</div>").join("")+"</div>").join("")+renderDash(r);mountDashboardFilter(r);mountPrivateCameraLink(el)}
+  el.innerHTML=""+["Fleet","Code","Hosting","Personal"].map(g=>"<h2>"+g+"</h2><div class='grid'>"+r.filter(x=>x.group===g).map(x=>`<div class="card"><div class="top"><span>${esc(x.name)}</span><span class="st"><span class="dot ${x.status}"></span>${L[x.status]}</span></div><div class="sub">${esc(x.summary)}</div>`+x.metrics.map(m=>`<div><div class="row"><span>${esc(m.label)}</span><span>${esc(m.value)}</span></div>${m.pct!=null?`<div class="bar"><i style="width:${Math.max(0,Math.min(100,m.pct))}%"></i></div>`:""}</div>`).join("")+"</div>").join("")+"</div>").join("")+renderDash(r);mountDashboardFilter(r);mountPrivateCameraLink(el);mountInkbirdLink(el,r)}
   catch{document.getElementById("pm").textContent="Wrong passcode"}}}).catch(()=>{});
+
+// The link is fixed; all measured values remain in the encrypted personal card.
+function mountInkbirdLink(el,results){
+ const result=results.find(x=>x.id==="inkbird");if(!result)return;
+ const card=[...el.querySelectorAll(".card")].find(c=>c.querySelector(".top span")?.textContent===result.name);if(!card)return;
+ const link=document.createElement("a");link.href="https://dadlan-inkbird.vercel.app/";link.target="_blank";link.rel="noopener noreferrer";link.textContent="Open Inkbird dashboard";link.style.display="inline-block";link.style.marginTop="12px";link.style.color="inherit";card.append(link);
+}
+
 // ---- trends from history.json (hourly points kept by the snapshot job) ----
 fetch("history.json?"+Date.now()).then(r=>r.json()).then(h=>{const pts=h.points||[];if(pts.length<3)return;
  const defs=[["temp_c","Temperature °C"],["aqi","Air quality (US AQI)"],["burrendong_pct","Burrendong dam %"],["windamere_pct","Windamere dam %"],["openrouter_left","OpenRouter credit left $"]];
