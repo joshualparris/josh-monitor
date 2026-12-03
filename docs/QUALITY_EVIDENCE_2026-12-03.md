@@ -10,3 +10,6 @@ Manual acceptance still required: actual 200/400% browser zoom; screen-reader NV
 
 ## Repeat regression
 [Passing second quality-gate run](https://github.com/joshualparris/josh-monitor/actions/runs/47043630770) reproduced all eight baseline hashes exactly, all seven viewport checks, all four axe scans, and emulated touch. CSS zoom 200% passed; 400% still failed. Human visual approval and native zoom remain outstanding.
+
+## Container-width fix and integration follow-up
+[Production deployment and hosted verification passed](https://github.com/joshualparris/josh-monitor/actions/runs/47045511754). [Quality run](https://github.com/joshualparris/josh-monitor/actions/runs/47045511752) verified seven viewports, 200% and 400% CSS zoom, four zero-violation axe scans, and emulated Android touch. It failed two visual baseline expectations after intentional layout changes (dark-empty and android-touch); updated machine-generated hashes only for those two states. Human review is still required. Actual native zoom and real-device/AT tests remain open. Private endpoint histories and returned alert links were added; no backfill invented. Daily calendar aggregates stay on the existing private branch, with no event content or identities; future schedule is not archived as measured historical activity.

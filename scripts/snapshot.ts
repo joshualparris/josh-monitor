@@ -7,6 +7,7 @@ import {publicIds,uniqueCards,chartNumber} from "../site/monitor-contract.mjs";
 import { DubboFeedError, fetchDubboAirQuality, mergeDubboHistory, withDubboHealth, type DubboSeries } from "./dubbo-air-quality";
 import {fitbitCards} from "../site/presentation.mjs";
 import {archiveCards, sydneyDate} from "../site/history-nav.mjs";
+import {calendarSchedule} from "../site/calendar-schedule.mjs";
 import {updateWeatherArchive} from "./weather-history.mjs";
 import {mergeMonthlyVolume, monthlyVolume, updateEnvironmentArchive} from "./environment-history.mjs";
 import {updateIviArchive} from "./ivi-history.mjs";
@@ -71,6 +72,7 @@ async function connectedAccountCards(): Promise<any[]> {
     cards.push({id:"connector-"+id,name,group,status:state==="ok"?"ok":"warn",state,summary:state==="ok"?"Verified connected-account reading":state==="unavailable"?"No verified aggregate available; check the connected-account sync.":state==="stale"?"Last verified aggregate; refresh overdue.":"Aggregate refresh delayed.",metrics:[...metrics,{label:"Source",value:"Connected account · hourly aggregate"}],ms:0,observedAt:valid?observedAt:undefined,freshForMs:5400000,collectedAt:new Date().toISOString()});
   };
     add("calendar","Google Calendar (personal)","Personal",[["calendarCount","Accessible calendars"],["ownedCount","Owned calendars"],["primaryEventsNext7Days","Primary calendar events · next 7 days"],["timedBusyHoursNext7Days","Scheduled hours · next 7 days (includes sleep)"]]);
+    const schedule=calendarSchedule(sources.calendar);if(schedule){const card=cards.find(c=>c.id==="connector-calendar");if(card)Object.assign(card,schedule);}
     add("gmail","Gmail (primary personal)","Personal",[["inboxMessages","Inbox messages"],["inboxUnread","Unread inbox"],["allUnread","Unread across mailbox"]]);
     add("supabase","Supabase database estate","Hosting",[["projects","Projects"],["activeHealthy","Active healthy"],["inactive","Inactive"]]);
     add("railway","Railway project inventory","Hosting",[["projects","Accessible projects"]]);

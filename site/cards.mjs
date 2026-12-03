@@ -4,6 +4,7 @@ import {historicalView,nativeSeries} from "./history-nav.mjs";
 import {noteForCard} from "./environment-history.mjs";
 import {wrapSeries,snapshotAnalytics,dailyClimate,sleepDistribution,estateLatency,formatAt} from "./analytics.mjs";
 import {sourceAnnotations,annotationsHTML} from "./quality.mjs";
+import {calendarSchedule} from "./calendar-schedule.mjs";
 // One read-only presentation layer for public and decrypted private cards.
 export const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const statusText=states;
@@ -69,6 +70,9 @@ export function renderEstateAnalytics(card){
 }
 function comparisonCharts(r,metrics){
  const groups=[];
+ if(r.id==="connector-calendar"){
+  const schedule=calendarSchedule(r);if(schedule){const rows=schedule.dailyScheduled;groups.push('<figure class="compare-chart"><figcaption>Scheduled calendar hours · seven local dates</figcaption><p class="sub">'+(schedule.stale?"Stale schedule · ":"Schedule captured · ")+esc(local.format(Date.parse(schedule.dailyObservedAt)))+' Sydney. Timed events including sleep; overlapping intervals counted once. Not actual activity.</p>'+rows.map(p=>'<div class="compare-row"><span>'+esc(p.date)+'</span><strong>'+num.format(p.hours)+' h</strong><div class="metric-bar" aria-hidden="true"><i style="width:'+(p.hours/25*100)+'%"></i></div></div>').join("")+comparisonTable(["Sydney date","Scheduled hours"],rows.map(p=>[p.date,p.hours]))+'</figure>');}
+ }
  if(r.id==="feed-finance"){
   const series=metrics.filter(m=>m.series?.kind==="monthly"&&m.series?.unit==="AUD");
   const actual=series.find(m=>m.label==="Monthly actual outflows")?.series,planned=series.find(m=>m.label==="Monthly budget benchmark")?.series;
