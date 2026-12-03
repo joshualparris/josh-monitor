@@ -1,6 +1,7 @@
 import {validateSeries,validatePartition,cardState,states,instant} from "./monitor-contract.mjs";
 import {sourceName,sourceLink,stateIcon} from "./presentation.mjs";
 import {historicalView} from "./history-nav.mjs";
+import {noteForCard} from "./environment-history.mjs";
 // One read-only presentation layer for public and decrypted private cards.
 export const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const statusText=states;
@@ -70,13 +71,14 @@ const fullDate=new Intl.DateTimeFormat("en-AU",{timeZone:"Australia/Sydney",date
 const calendarDate=new Intl.DateTimeFormat("en-AU",{timeZone:"UTC",dateStyle:"medium"});
 export function renderHistorical(card,selected){
  const h=historicalView(card,selected);if(!h)return "";
- const date=(p,s)=>s.kind==="daily"||s.kind==="monthly"?calendarDate.format(p.at):fullDate.format(p.at)+" Sydney";
+ const date=(p,s)=>s.kind==="daily"||s.kind==="monthly"?(s.kind==="monthly"?new Intl.DateTimeFormat("en-AU",{timeZone:"UTC",month:"long",year:"numeric"}).format(p.at):calendarDate.format(p.at)):fullDate.format(p.at)+" Sydney";
  const nav='<div class="history-card-nav"><button type="button" data-history-step="-1" aria-label="Previous period">‹</button><strong>'+esc(h.window.label)+'</strong><button type="button" data-history-step="1" aria-label="Next period">›</button><button type="button" data-history-latest>Latest</button></div>';
  const charts=h.series.map(s=>{const actual=s.points.filter(p=>p.n!==null),last=actual.at(-1);return '<div class="history-reading"><span>'+esc(s.label)+'</span><strong>'+esc(num.format(last.n)+" "+s.unit)+'</strong><p class="sub">Last recorded in period · '+esc(date(last,s))+' · '+actual.length+' recorded '+(actual.length===1?'point':'points')+'</p>'+(actual.length>=2?lineChart(s):'<p class="sub">One recorded reading; no trend line.</p>')+'</div>';}).join("");
  const latest=h.captures.at(-1);
  const records=latest?'<details class="history-captures" '+(!charts?'open':'')+'><summary>Captured dashboard readings ('+h.captures.length+')</summary><p class="sub">Capture time is not necessarily measurement time. Rolling totals and status refer to that captured snapshot.</p><label>Choose captured time <select data-capture-select>'+h.captures.map((r,i)=>'<option value="'+i+'"'+(i===h.captures.length-1?' selected':'')+'>'+esc(fullDate.format(r.at))+'</option>').join("")+'</select></label><div data-capture-body>'+renderCapture(latest)+'</div></details>':"";
+ const info=noteForCard(card);const sourceNote=info?'<p class="sub">'+esc(info.note)+' <a href="'+esc(info.url)+'" target="_blank" rel="noopener noreferrer">Historical source ↗</a></p>':"";
  const empty=!charts&&!latest?'<p class="history-empty">No recorded data for this period.'+(selected.period==="hour"&&h.measurement?' This source reports daily values, not hourly readings.':'')+'</p>':"";
- return nav+charts+records+empty+(h.available?'<p class="sub">Source history is shown only where available. Weather-model estimates are explicitly labelled; no fabricated readings or backfilled zeroes.</p>':'');
+ return nav+charts+records+empty+sourceNote+(!info&&h.available?'<p class="sub">Source history is shown only where available. Weather-model estimates are explicitly labelled; no fabricated readings or backfilled zeroes.</p>':'');
 }
 export function renderCapture(r){
  if(!r)return '<p class="sub">No capture selected.</p>';

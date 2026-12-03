@@ -204,6 +204,14 @@ export function waterNsw() {
   });
 }
 
+// Reuse the existing read-only WaterNSW token, never log credentials or URLs with secrets.
+export async function waterMonthly(station:string,from:string,to:string){
+ if(!wnswToken||!process.env.WATERNSW_API_KEY)return null;
+ const u=new URL("https://api.onegov.nsw.gov.au/waternsw-waterinsights/v1/dams/"+station+"/resources");
+ u.searchParams.set("from",from);u.searchParams.set("to",to);
+ const r=await getJson(u.href,{headers:{authorization:"Bearer "+wnswToken.value,apikey:process.env.WATERNSW_API_KEY,accept:"application/json"}});
+ return r.res.ok?r.body:null;
+}
 /* ---------------- AI ---------------- */
 
 export function openRouter() {
