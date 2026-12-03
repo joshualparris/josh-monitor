@@ -4,6 +4,9 @@ name: health-zip
 on:
   schedule: [{cron: "40 18 * * *"}]   # ~05:40 Sydney, after the daily sync
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [scripts/health_zip.py, .github/workflows/health-zip.yml]
 permissions: {contents: read}
 env:
   FILE_ID: 18osnmfXVkygdk8-7Q4P2cD1fdyQifpef

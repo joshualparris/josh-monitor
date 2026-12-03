@@ -26,7 +26,7 @@ export function shiftSelection(s,dir,now=Date.now()){
  else if(s.period==="month")next=Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+dir,1);
  else if(s.period==="year")next=Date.UTC(d.getUTCFullYear()+dir,0,1);
  const today=sydneyDate(now),todayAt=dateStamp(today);
- if(next>todayAt)return dir>0&&at<todayAt?selection(s.period,today,sydneyHour(now)):s;
+ if(next>todayAt)return s.period==="week"&&dir>0&&at<todayAt?selection(s.period,today,sydneyHour(now)):s;
  if(s.period==="hour"&&next===todayAt&&hour>sydneyHour(now))return s;
  return selection(s.period,iso(next),hour);
 }
