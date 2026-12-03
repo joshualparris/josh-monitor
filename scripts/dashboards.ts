@@ -24,12 +24,17 @@ const E_: E[] = [
   ["Data & productivity", "ClearCore", null, P + "ClearCore", null],
   ["Data & productivity", "Realms Atlas", null, J + "realms-atlas", null],
   ["Data & productivity", "MSPQuest / JoshHub", null, P + "MSPQuest-JoshHub", null],
-  ["Data & productivity", "JoshProfile (Streamlit, local)", null, null, null],
-  ["Data & productivity", "Josh's Drive Map v3-v5 (HTML artifacts)", null, null, null],
-  ["Data & productivity", "Google Chat Operational Archive (HTML)", null, null, null],
+  ["Data & productivity", "JoshProfile (original dashboard, succeeded by Trace)", "https://josh-dashboard-black.vercel.app/app/dashboard.html", P + "JoshDashboard", null],
+  ["Data & productivity", "Trace Personal History (Vercel project)", "https://trace-personal-history.vercel.app/", P + "Trace", null],
+  ["Data & productivity", "ChatGPT History Browser (local Streamlit + SQLite)", null, P + "ChatGPT-History-Browser", null],
+  ["Data & productivity", "Josh's Drive Map v5 (canonical)", null, null, "https://drive.google.com/file/d/1my1rUiVf678-5d8fLk02o9xGxll8gnTH/view"],
+  ["Data & productivity", "Josh's Drive Map v3", null, null, "https://drive.google.com/file/d/10L--84tA0z_cFy3JumtZkewO6468vNpY/view"],
+  ["Data & productivity", "Josh HTML Website Archive (master index)", null, null, "https://drive.google.com/file/d/1Ibm0bpjNvg3Vb3WhGcR_35hdOwpfgfIg/view"],
+  ["Data & productivity", "Google Chat Operational Archive (HTML)", null, null, "https://drive.google.com/file/d/1iKiM5Vwq2gPTgO0pzO8wEl-W9iQR6nFH/view"],
   ["Health & wellbeing", "HealthLens", "https://health-lens-rust.vercel.app/", P + "HealthLens", null],
   ["Health & wellbeing", "JoshHealth", null, P + "JoshHealth", null],
-  ["Health & wellbeing", "Earlier Sleep", null, null, GH + P + "JoshHealth/tree/main/earlier-sleep"],
+  ["Health & wellbeing", "Earlier Sleep", "https://earlier-sleep.vercel.app/", P + "JoshHealth", null],
+  ["Health & wellbeing", "Compline Sleep", "https://compline-sleep.vercel.app/", null, null],
   ["Health & wellbeing", "Inkbird Bedroom Climate", "https://parris-tech-services.github.io/DadlanControlCentre/live/inkbird/", P + "DadlanControlCentre", null],
   ["Health & wellbeing", "JoshHealth HRV Dashboard", null, null, GH + P + "JoshHealth/blob/main/src/components/HrvDashboard.jsx"],
   ["Health & wellbeing", "JoshHealth Supabase Dashboard", null, null, GH + P + "JoshHealth/blob/main/src/components/SupabaseDashboard.jsx"],
@@ -40,7 +45,7 @@ const E_: E[] = [
   ["Health & wellbeing", "Cold & Flu App", null, P + "ColdFluApp", null],
   ["Health & wellbeing", "FaithHub", null, P + "FaithHub", null],
   ["Health & wellbeing", "HealthLens 60-day dashboard (private HTML)", null, null, null],
-  ["Health & wellbeing", "Health Connect Deep Analysis (HTML)", null, null, null],
+  ["Health & wellbeing", "Health Connect Deep Analysis (HTML)", null, null, "https://drive.google.com/file/d/1MiXFCDJY-dOb5Y8xuIGyG8Ct4j2RtOjy/view"],
   ["Finance & household", "Parris Family Financial Dashboard", "https://parris-finance-insights-private.vercel.app/", null, null],
   ["Finance & household", "Parris Budget App", "https://parris-budget-app-delta.vercel.app/dashboard", P + "ParrisBudgetApp", null],
   ["Finance & household", "Financial Archive", "https://parris-budget-app-delta.vercel.app/finance-archive", null, null],
@@ -52,7 +57,7 @@ const E_: E[] = [
   ["IT, infrastructure & AI", "AutoPatch Cloud", "https://autopatch-cloud-enrolment.parris-neathaustralia.workers.dev/dashboard", null, null],
   ["IT, infrastructure & AI", "AutoPatch AI", null, null, GH + J + "JoshDashboard4/tree/main/security/autopatch-ai"],
   ["IT, infrastructure & AI", "AntiSlop Quality Dashboard", null, P + "AntiSlop", null],
-  ["IT, infrastructure & AI", "Plugin Mission Control", null, null, GH + J + "JoshDashboard4/tree/main/plugin-mission-control"],
+  ["IT, infrastructure & AI", "Plugin Mission Control", "https://plugin-mission-control.vercel.app/", J + "JoshDashboard4", null],
   ["IT, infrastructure & AI", "Josh Monitor (this page)", "https://joshualparris.github.io/josh-monitor/", J + "josh-monitor", null],
   ["IT, infrastructure & AI", "FurMark GPU History", null, P + "furmark-history", null],
   ["IT, infrastructure & AI", "LLM Accountability GUI", null, P + "LLMAccountability", null],
@@ -77,6 +82,23 @@ const E_: E[] = [
 
 // Private repos whose "homepage" setting points at a Pages address that does not exist (Pages needs a paid plan for private repos).
 const NO_SITE = new Set([P + "JoshHub-Local", P + "Parris-Life-Dashboard", J + "realms-atlas", J + "Sleepy"]);
+
+// Evidence notes (checked 2026-12-03). Shown in front of the live-check text.
+const NOTES: Record<string, string> = {
+  "Earlier Sleep": "Vercel project earlier-sleep, READY, public",
+  "Compline Sleep": "Vercel project compline-sleep, READY, public",
+  "Plugin Mission Control": "Vercel project plugin-mission-control; behind Vercel login",
+  "JoshProfile (original dashboard, succeeded by Trace)": "successor: Trace (docs/JOSHPROFILE_TRACE_UNIFICATION.md); original app/dashboard.html + data.json",
+  "Trace Personal History (Vercel project)": "Vercel project trace-personal-history; behind Vercel login",
+  "ChatGPT History Browser (local Streamlit + SQLite)": "private repo, local-first tool, no hosted site",
+  "Josh's Drive Map v5 (canonical)": "original recovered: Drive file (work account), sign-in needed",
+  "Josh's Drive Map v3": "original recovered: Drive file (work account)",
+  "Josh HTML Website Archive (master index)": "7.6 MB HTML archive in Drive; QA_PATCHED_V2 copy not found in Drive",
+  "Google Chat Operational Archive (HTML)": "original recovered: Drive file (work account)",
+  "Health Connect Deep Analysis (HTML)": "Drive file health_connect_interactive_analysis.html (5.4 MB)",
+  "HealthLens 60-day dashboard (private HTML)": "not in Drive; reported only in ChatGPT Library (unverified)",
+  "DadLAN Local Qwen (local only)": "claimed /llm/ GUI inside ForgeGrid: not found in default branch or recent commits (unverified)",
+};
 
 export type DashRow = { cat: string; name: string; url?: string; repoUrl?: string; live: "up" | "locked" | "down" | "repo" | "missing" | "none"; note: string; ms?: number };
 
@@ -113,10 +135,10 @@ export async function probeDashboards(): Promise<{ rows: DashRow[]; summary: str
     const siteUrl = url ?? (rp && NO_SITE.has(rp) ? null : g?.home ?? g?.pages) ?? null;
     if (siteUrl) {
       const st = await site(siteUrl);
-      return { cat, name, url: siteUrl, repoUrl, live: st.live, note: st.note + (g ? "; " + g.note : ""), ms: (st as any).ms };
+      return { cat, name, url: siteUrl, repoUrl, live: st.live, note: (NOTES[name] ? NOTES[name] + "; " : "") + st.note + (g ? "; " + g.note : ""), ms: (st as any).ms };
     }
-    if (g) return { cat, name, url: repoUrl, repoUrl, live: g.live, note: g.live === "repo" ? (NO_SITE.has(rp!) ? "private repo, no live site yet; " : "no live site found, repo only; ") + g.note : g.note };
-    return { cat, name, url: link ?? undefined, live: "none" as const, note: link ? "link only (inside another repo)" : "no link yet (historical or local)" };
+    if (g) return { cat, name, url: repoUrl, repoUrl, live: g.live, note: (NOTES[name] ? NOTES[name] + "; " : "") + (g.live === "repo" ? (NO_SITE.has(rp!) ? "private repo, no live site yet; " : "no live site found, repo only; ") + g.note : g.note) };
+    return { cat, name, url: link ?? undefined, live: "none" as const, note: NOTES[name] ?? (link ? "link only (inside another repo)" : "no link yet (historical or local)") };
   }));
   const c = (f: (r: DashRow) => boolean) => rows.filter(f).length;
   const sites = c((r) => r.live === "up" || r.live === "locked");
