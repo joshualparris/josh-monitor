@@ -1,12 +1,12 @@
 // Validated, numeric chart contract. Presentation strings are never chart inputs.
 export const finite=v=>typeof v==="number"&&Number.isFinite(v);
 export const instant=v=>typeof v==="string"&&/^\d{4}-\d{2}-\d{2}T.*(?:Z|[+-]\d{2}:\d{2})$/.test(v)?Date.parse(v):NaN;
-const bounds={"°C":[-80,100],"% RH":[0,100],"%":[0,100],h:[0,24],bpm:[1,300],ms:[0,10000],steps:[0,1000000],AQI:[0,1000],"US$":[-1000000,1000000],count:[0,1000000000]};
-export function validateSeries(s){
- if(!s||!Object.hasOwn(bounds,s.unit)||!["hourly","daily","monthly","sampled"].includes(s.kind)||typeof s.label!=="string"||!Array.isArray(s.points)||s.points.length<2||s.points.length>2000)return null;
+const bounds={"°C":[-80,100],"% RH":[0,100],"%":[0,100],h:[0,24],bpm:[1,300],ms:[0,10000],steps:[0,1000000],kg:[0,500],AQI:[0,1000],"US$":[-1000000,1000000],count:[0,1000000000]};
+export function validateSeries(s,minRecorded=2){
+ if(!s||!Object.hasOwn(bounds,s.unit)||!["hourly","daily","monthly","sampled"].includes(s.kind)||typeof s.label!=="string"||!Array.isArray(s.points)||s.points.length<minRecorded||s.points.length>2000)return null;
  const [min,max]=bounds[s.unit];let previous=-Infinity;let count=0;
  for(const p of s.points){if(!p||!Number.isSafeInteger(p.at)||p.at<=previous||p.at<0||p.at>4102444800000||!(p.n===null||(finite(p.n)&&p.n>=min&&p.n<=max)))return null;previous=p.at;if(p.n!==null)count++;}
- return count>=2?s:null;
+ return count>=minRecorded?s:null;
 }
 export function validatePartition(total,parts){
  if(!Number.isSafeInteger(total)||total<=0||!Array.isArray(parts)||parts.length<2||parts.length>50||parts.some(p=>!p||typeof p.label!=="string"||!Number.isSafeInteger(p.value)||p.value<0)||new Set(parts.map(p=>p.label)).size!==parts.length||parts.reduce((n,p)=>n+p.value,0)!==total)return null;

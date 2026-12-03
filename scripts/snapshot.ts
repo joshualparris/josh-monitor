@@ -5,6 +5,8 @@ import { runAll, rotated } from "./providers";
 import { probeDashboards } from "./dashboards";
 import {publicIds,uniqueCards,chartNumber} from "../site/monitor-contract.mjs";
 import {fitbitCards} from "../site/presentation.mjs";
+import {archiveCards} from "../site/history-nav.mjs";
+import {gunzipSync} from "node:zlib";
 
 const all = await runAll();
 // Never publish exception strings: upstream errors may contain credential-bearing URLs.
@@ -14,7 +16,7 @@ let extra: any[] = [];
 try { extra = JSON.parse(process.env.MONITOR_EXTRA_JSON || "{}").cards ?? []; } catch { console.warn("MONITOR_EXTRA_JSON invalid"); }
 // Cards computed daily from the Drive health zip take priority over hand-made ones with the same id.
 let auto: any[] = [];
-try { auto = JSON.parse(process.env.MONITOR_AUTO_JSON || "{}").cards ?? []; } catch { console.warn("MONITOR_AUTO_JSON invalid"); }
+try { auto = JSON.parse(process.env.MONITOR_AUTO_JSON?.startsWith("gzip:")?gunzipSync(Buffer.from(process.env.MONITOR_AUTO_JSON.slice(5),"base64"),{maxOutputLength:4000000}).toString("utf8"):process.env.MONITOR_AUTO_JSON||"{}").cards ?? []; } catch { console.warn("MONITOR_AUTO_JSON invalid"); }
 const autoIds = new Set(auto.map((c: any) => c.id));
 extra = [...auto, ...extra.filter((c: any) => !autoIds.has(c.id))];
 
@@ -138,8 +140,26 @@ let fitbitData:any=null;
 try{const r=await fetch("https://raw.githubusercontent.com/Parris-Tech-Services/DadlanControlCentre/data/fitbit/latest.json",{cache:"no-store",redirect:"error",signal:AbortSignal.timeout(12000)});if(r.ok){const body=await r.text();if(body.length<=2000000)fitbitData=JSON.parse(body);}}catch{console.warn("Fitbit aggregate unavailable");}
 priv.push(...fitbitCards(fitbitData));
 const publishedAt=new Date().toISOString();
-const pub=uniqueCards(all.filter(r=>publicIds.has(r.id)).map(short)).map(r=>({...r,publishedAt}));
-const privateCards=uniqueCards(priv).map(r=>{const {error,...safe}=r;return {...safe,publishedAt};});
+// Preserve history from the last successfully published same-scope snapshot.
+// A failed read/decrypt aborts publication rather than silently erasing the archive.
+const pass=process.env.MONITOR_PASSCODE;
+if(!pass)throw Error("MONITOR_PASSCODE not set");
+const previousUrl="https://joshualparris.github.io/josh-monitor/";
+async function previousFile(name:string){
+ const r=await fetch(previousUrl+name+"?archive="+Date.now(),{cache:"no-store",redirect:"error",signal:AbortSignal.timeout(20000)});
+ if(!r.ok)throw Error("Previous monitor snapshot unavailable; history preserved by keeping prior deployment.");
+ const body=await r.text();if(body.length>40_000_000)throw Error("Previous monitor snapshot exceeds archive safety limit");
+ return JSON.parse(body);
+}
+const [oldPublic,oldEncrypted]=await Promise.all([previousFile("data.json"),previousFile("private.json")]);
+if(!Array.isArray(oldPublic.results)||typeof oldEncrypted.data!=="string")throw Error("Previous snapshot invalid");
+const oldMaterial=await c.subtle.importKey("raw",new TextEncoder().encode(pass),"PBKDF2",false,["deriveKey"]);
+const oldKey=await c.subtle.deriveKey({name:"PBKDF2",salt:Buffer.from(oldEncrypted.salt,"base64"),iterations:600000,hash:"SHA-256"},oldMaterial,{name:"AES-GCM",length:256},false,["decrypt"]);
+const oldPrivate=JSON.parse(new TextDecoder().decode(await c.subtle.decrypt({name:"AES-GCM",iv:Buffer.from(oldEncrypted.iv,"base64")},oldKey,Buffer.from(oldEncrypted.data,"base64"))));
+if(!Array.isArray(oldPrivate))throw Error("Previous private snapshot invalid");
+const pub=archiveCards(uniqueCards(all.filter(r=>publicIds.has(r.id)).map(short)).map(r=>({...r,publishedAt})),oldPublic.results.filter((r:any)=>publicIds.has(r.id)),Date.parse(publishedAt));
+const privateCards=archiveCards(uniqueCards(priv).map(r=>{const {error,...safe}=r;return {...safe,publishedAt};}),oldPrivate.filter((r:any)=>!publicIds.has(r.id)),Date.parse(publishedAt));
+console.log("Historical archive retained for "+pub.length+" public and "+privateCards.length+" encrypted cards.");
 writeFileSync("site/data.json",JSON.stringify({generatedAt:publishedAt,results:pub},null,1));
 
 // Rolling history of the public numeric readings (one point per hour, last ~60 days).
@@ -160,8 +180,6 @@ try {
   writeFileSync("site/history.json", JSON.stringify({ points: points.slice(-1500) }));
 } catch (e) { console.warn("history not updated"); }
 
-const pass = process.env.MONITOR_PASSCODE;
-if (!pass) throw new Error("MONITOR_PASSCODE not set");
 const salt = c.getRandomValues(new Uint8Array(16)), iv = c.getRandomValues(new Uint8Array(12));
 const km = await c.subtle.importKey("raw", new TextEncoder().encode(pass), "PBKDF2", false, ["deriveKey"]);
 const key = await c.subtle.deriveKey({ name: "PBKDF2", salt, iterations: 600000, hash: "SHA-256" }, km, { name: "AES-GCM", length: 256 }, false, ["encrypt"]);

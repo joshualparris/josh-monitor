@@ -1,7 +1,7 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Josh Monitor</title><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'"><script>try{const saved=JSON.parse(localStorage.getItem("monitor-ui-v1")||"{}"),old=localStorage.getItem("josh-monitor-theme");const theme=saved.theme||old;if(["light","dark"].includes(theme))document.documentElement.dataset.theme=theme;}catch{}</script>
 <link rel="stylesheet" href="./design.css"></head><body><a class="skip-link" href="#main-content">Skip to content</a><div class="app-shell"><aside class="sidebar" aria-label="Primary navigation"><div class="brand">Josh Monitor<span>Monitoring workspace</span></div><nav id="section-nav"></nav><a class="hub-link" href="https://joshhub-backup.onrender.com/estate/dashboards" rel="noopener noreferrer">Canonical JoshHub ↗</a></aside><main id="main-content" tabindex="-1">
-<div class="page-heading"><div><p class="eyebrow">MONITORING WORKSPACE</p><h1 id="view-title">Overview</h1></div><div class="view-controls"><label>View <select id="mobile-section" aria-label="Section"></select></label><label>Theme <select id="theme"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label><label>Density <select id="density"><option value="comfortable">Comfortable</option><option value="compact">Compact</option></select></label></div></div><p class="sub" id="meta" role="status">Loading…</p><section class="card overview" aria-label="Monitoring overview"><div class="overview-header"><h2>Overview</h2><button id="refresh" type="button">Refresh now</button></div><p id="refresh-status" class="refresh-status sub" role="status"></p><div id="overview-content"><p class="skeleton" role="status">Loading monitoring snapshot…</p></div></section><section class="card filters" aria-label="Card filters"><div class="filter-grid"><label>Search cards<input id="search-cards" type="search" placeholder="Name, metric or source" autocomplete="off"></label><label>Status<select id="status-filter"><option value="">All states</option></select></label><label>Source<select id="source-filter"><option value="">All sources</option></select></label><label>Freshness<select id="freshness-filter"><option value="">Any age</option><option value="fresh">Current</option><option value="overdue">Overdue</option><option value="unknown">Time unknown</option></select></label></div><div class="filter-actions"><label><input type="checkbox" id="only-pinned"> Pinned only</label><label><input type="checkbox" id="show-hidden"> Show hidden</label><label><input type="checkbox" id="hide-low"> Hide healthy/disabled</label><button id="clear-filters" type="button">Clear filters</button><button id="export-preferences" type="button">Export preferences</button></div><p id="filter-count" role="status" class="sub"></p></section>
+<div class="page-heading"><div><p class="eyebrow">MONITORING WORKSPACE</p><h1 id="view-title">Overview</h1></div><div class="view-controls"><label>View <select id="mobile-section" aria-label="Section"></select></label><label>Theme <select id="theme"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label><label>Density <select id="density"><option value="comfortable">Comfortable</option><option value="compact">Compact</option></select></label></div></div><p class="sub" id="meta" role="status">Loading…</p><section class="card overview" aria-label="Monitoring overview"><div class="overview-header"><h2>Overview</h2><button id="refresh" type="button">Refresh now</button></div><p id="refresh-status" class="refresh-status sub" role="status"></p><div id="overview-content"><p class="skeleton" role="status">Loading monitoring snapshot…</p></div></section><section class="card time-navigator" aria-label="Historical time navigator"><div class="time-title"><strong>Browse history</strong><span id="history-period-label" class="sub" role="status">Latest readings</span></div><div class="time-controls"><label>Period<select id="history-period"><option value="live">Latest</option><option value="hour">Hour</option><option value="day">Day</option><option value="week">Week</option><option value="month">Month</option><option value="year">Year</option></select></label><button id="history-prev" type="button" aria-label="Previous time period">‹</button><label>Date<input id="history-date" type="date"></label><label id="history-hour-label">Hour<select id="history-hour"></select></label><button id="history-next" type="button" aria-label="Next time period">›</button><button id="history-today" type="button">Today</button><button id="history-latest" type="button">Latest</button></div><p class="sub time-note">Applies to every card · Sydney time · only recorded history is shown. Overview and attention counts remain current.</p></section><section class="card filters" aria-label="Card filters"><div class="filter-grid"><label>Search cards<input id="search-cards" type="search" placeholder="Name, metric or source" autocomplete="off"></label><label>Status<select id="status-filter"><option value="">All states</option></select></label><label>Source<select id="source-filter"><option value="">All sources</option></select></label><label>Freshness<select id="freshness-filter"><option value="">Any age</option><option value="fresh">Current</option><option value="overdue">Overdue</option><option value="unknown">Time unknown</option></select></label></div><div class="filter-actions"><label><input type="checkbox" id="only-pinned"> Pinned only</label><label><input type="checkbox" id="show-hidden"> Show hidden</label><label><input type="checkbox" id="hide-low"> Hide healthy/disabled</label><button id="clear-filters" type="button">Clear filters</button><button id="export-preferences" type="button">Export preferences</button></div><p id="filter-count" role="status" class="sub"></p></section>
 <p class="sub" id="health-note">Fitbit readings are available after unlocking private monitoring.</p><div id="hl" hidden></div>
 <div id="trends"></div><div id="out"></div><div id="priv"></div><dialog id="detail-dialog" aria-labelledby="detail-title"><div class="dialog-head"><h2 id="detail-title">Source details</h2><button type="button" id="close-detail">Close</button></div><div id="detail-body"></div></dialog></main></div>
 <script>
@@ -21,9 +21,10 @@
 })();
 </script>
 <script type="module">
-import {renderGroups,renderCard,esc,lineChart,ageLabel,statusOf,timeDetails} from "./cards.mjs";
+import {renderGroups,renderCard,esc,lineChart,ageLabel,statusOf,timeDetails,renderHistorical,renderCapture} from "./cards.mjs";
 import {partitionCards,counts,states,instant,attentionModel,normalizeTimedRows,uniqueCards,finite,publicIds} from "./monitor-contract.mjs";
 import {sections,sectionOf,matchCard,cleanPrefs,defaultPrefs,sourceName,stateIcon} from "./presentation.mjs";
+import {selection,windowFor,shiftSelection,sydneyDate,sydneyHour,historicalView} from "./history-nav.mjs";
 const G=["Health","Environment","AI","Voice","Maps","Edge","Personal","Fleet","Code","Hosting"];
 
 const fmt=new Intl.DateTimeFormat("en-AU",{timeZone:"Australia/Sydney",dateStyle:"medium",timeStyle:"short"});
@@ -63,15 +64,17 @@ function renderHistory(){
  const defs=[["temp_c","Outdoor temperature","°C"],["humidity","Outdoor humidity","% RH"],["aqi","Air quality","AQI"],["burrendong_pct","Burrendong dam","%"],["windamere_pct","Windamere dam","%"],["fire_incidents","NSW major fire incidents","count"]];
  const charts=defs.map(([key,label,unit])=>({key,series:normalizeTimedRows(historyData?.points,key,unit,"sampled",label)})).filter(x=>x.series);
  historyCards=charts.map(({key,series})=>({id:"history-"+key,name:series.label+" history",group:"Environment",status:"ok",summary:"Recorded historical samples, not current values",sourceName:"Josh Monitor public hourly history",metrics:[{label:"Recorded sample series",value:series.points.filter(p=>p.n!==null).length,series}],observedAt:new Date(series.points.filter(p=>p.n!==null).at(-1).at).toISOString(),ms:0}));
+ const pairs={temp_c:"weather",humidity:"weather",aqi:"air",burrendong_pct:"waternsw",windamere_pct:"waternsw",fire_incidents:"fire"};
+ for(const c of publicCards){const source=charts.filter(x=>pairs[x.key]===c.id).map(x=>x.series);if(source.length)c.historySeries=[...(c.historySeries??[]).filter(s=>!source.some(x=>x.label===s.label)),...source];}
  byId("trends").innerHTML=charts.length?'<section class="monitor-group"><h2>Public history</h2><div class="grid">'+historyCards.map(c=>renderCard(c,Date.now(),"Public history")).join("")+'</div></section>':'<p class="sub">Public history: no recorded series available.</p>';
 }
 async function refresh(){
  if(busy)return;busy=true;byId("refresh").disabled=true;renderOverview();
  try{const results=await Promise.allSettled([read("data.json"),read("private.json"),read("history.json")]);
  const [p,q,g]=results;
- publicFailed=p.status!=="fulfilled"||!Array.isArray(p.value?.results);if(!publicFailed){const changed=publication!==p.value.generatedAt||!publicCards.length;publication=p.value.generatedAt;publicCards=uniqueCards(p.value.results).filter(c=>publicIds.has(c.id));if(changed){renderPublic();if(unlocked)renderPrivate();}}
+ publicFailed=p.status!=="fulfilled"||!Array.isArray(p.value?.results);if(!publicFailed){const changed=publication!==p.value.generatedAt||!publicCards.length;publication=p.value.generatedAt;publicCards=uniqueCards(p.value.results).filter(c=>publicIds.has(c.id));if(changed){if(historyData)renderHistory();renderPublic();if(unlocked)renderPrivate();}}
  privateFailed=q.status!=="fulfilled"||typeof q.value?.data!=="string";if(!privateFailed){const changed=enc&&enc.data!==q.value.data;enc=q.value;if(changed){revision++;if(unlocked){notice="New encrypted snapshot available; unlock again.";mountLock();}}}
- historyFailed=g.status!=="fulfilled"||!Array.isArray(g.value?.points);if(!historyFailed){const changed=!historyData||JSON.stringify(historyData)!==JSON.stringify(g.value);historyData=g.value;if(changed)renderHistory();}
+ historyFailed=g.status!=="fulfilled"||!Array.isArray(g.value?.points);if(!historyFailed){const changed=!historyData||JSON.stringify(historyData)!==JSON.stringify(g.value);historyData=g.value;if(changed){renderHistory();renderPublic();}}
  }catch{notice="Refresh could not render all sources; previously verified readings may remain.";}finally{busy=false;lastCheck=Date.now();nextCheck=lastCheck+INTERVAL;byId("refresh").disabled=false;renderOverview();applyView();if(!lastDeepLink&&location.hash.startsWith("#card-")){lastDeepLink=true;jumpToCard(location.hash);}}
 }
 // ---- Dashboard of dashboards (inside the encrypted panel): live check + link for every dashboard ----
@@ -86,7 +89,7 @@ function hasDeployedLink(x){
 }
 function renderDash(r){
  const d=r.find(x=>x.id==="dashboards");if(!d)return "";
- return "<section id='estate-section'><h2 id='estate-evidence'>Dashboard of dashboards</h2><div class='sub' style='margin:-4px 0 10px'>"+esc(d.summary)+" · checked every 15 min</div><div class='card' style='margin-bottom:12px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px'><label style='display:flex;gap:8px;align-items:center;cursor:pointer;font-weight:600'><input id='dash-deployed-only' type='checkbox' checked> Hide entries without a deployed link</label><span id='dash-visible-count' class='sub' role='status' aria-live='polite'></span></div><div id='dash-filter-results'></div><details class='card card-details'><summary>Source details</summary><p>Canonical JoshHub registry and deduplicated HTTP probes. Protected is not an outage. <a href='https://joshhub-backup.onrender.com/estate/dashboards'>Open canonical registry</a></p><dl class='metric-list'>"+timeDetails(d)+"</dl></details></section>";
+ return "<section id='estate-section'><h2 id='estate-evidence'>Dashboard of dashboards</h2><button type='button' data-estate-history>History</button><section id='estate-history' hidden></section><div id='estate-live'><div class='sub' style='margin:-4px 0 10px'>"+esc(d.summary)+" · checked every 15 min</div><div class='card' style='margin-bottom:12px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px'><label style='display:flex;gap:8px;align-items:center;cursor:pointer;font-weight:600'><input id='dash-deployed-only' type='checkbox' checked> Hide entries without a deployed link</label><span id='dash-visible-count' class='sub' role='status' aria-live='polite'></span></div><div id='dash-filter-results'></div><details class='card card-details'><summary>Source details</summary><p>Canonical JoshHub registry and deduplicated HTTP probes. Protected is not an outage. <a href='https://joshhub-backup.onrender.com/estate/dashboards'>Open canonical registry</a></p><dl class='metric-list'>"+timeDetails(d)+"</dl></details></div></section>";
 }
 function dashboardCards(rows){
  const cats=[...new Set(rows.map(x=>x.cat))];
@@ -148,6 +151,7 @@ function setPrefs(){if(prefs.theme==="system")delete document.documentElement.da
 function setView(v){if(!sections.some(s=>s[0]===v))v="overview";currentView=v;byId("view-title").textContent=sections.find(s=>s[0]===v)[1];byId("mobile-section").value=v;for(const b of byId("section-nav").querySelectorAll("button")){if(b.dataset.view===v)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current");}applyView();}
 const selectedFilters=()=>({query:byId("search-cards").value,status:byId("status-filter").value,source:byId("source-filter").value,freshness:byId("freshness-filter").value});
 function applyView(){
+ applyHistory();
  const rows=allViewCards(),sources=[...new Set(rows.map(sourceName))].sort(),select=byId("source-filter"),previous=select.value;
  const signature=JSON.stringify(sources);if(select.dataset.signature!==signature){select.replaceChildren(new Option("All sources",""),...sources.map(s=>new Option(s,s)));select.dataset.signature=signature;select.value=sources.includes(previous)?previous:"";}
  const filters=selectedFilters(),active=Object.values(filters).some(Boolean)||byId("only-pinned").checked,showHidden=byId("show-hidden").checked;
@@ -180,6 +184,7 @@ function jumpToCard(hash){
  el.scrollIntoView({block:"start"});if(card)openDetails(card);
 }
 function initPresentation(){
+ initHistory();
  prefs=stored();setPrefs();
  const nav=byId("section-nav");for(const [id,label] of sections){const b=document.createElement("button");b.type="button";b.dataset.view=id;b.textContent=label;b.onclick=()=>setView(id);nav.append(b);byId("mobile-section").add(new Option(label,id));}
  for(const [id,label] of Object.entries(states))byId("status-filter").add(new Option(label,id));
@@ -195,6 +200,46 @@ function initPresentation(){
  const a=e.target.closest('a[href^="#card-"],a[href="#estate-evidence"],a[href^="#public-group-"],a[href^="#private-group-"]');if(a){e.preventDefault();const hash=a.getAttribute("href");if(hash.startsWith("#card-")&&publicIds.has(hash.slice(6)))history.replaceState(null,"",hash);jumpToCard(hash);}
  });
  setView("overview");window.addEventListener("hashchange",()=>{if(location.hash.startsWith("#card-")||location.hash==="#estate-evidence")jumpToCard(location.hash);});
+}
+
+
+let selectedTime=selection();
+function syncTime(){
+ const now=Date.now(),today=sydneyDate(now),live=selectedTime.period==="live";
+ byId("history-period").value=selectedTime.period;byId("history-date").value=selectedTime.date;byId("history-date").max=today;byId("history-date").disabled=live;
+ byId("history-hour-label").hidden=selectedTime.period!=="hour";byId("history-hour").value=String(selectedTime.hour);
+ byId("history-prev").disabled=live;byId("history-next").disabled=live||JSON.stringify(shiftSelection(selectedTime,1,now))===JSON.stringify(selectedTime);
+ byId("history-latest").disabled=live;byId("history-period-label").textContent=live?"Latest readings":windowFor(selectedTime).label;
+}
+function applyHistory(){
+ const live=selectedTime.period==="live",key=JSON.stringify(selectedTime),lookup=new Map(allViewCards().map(c=>[c.id,c]));
+ for(const el of viewEls()){const c=lookup.get(el.dataset.cardId),panel=el.querySelector(".card-history");if(!c||!panel)continue;
+  el.classList.toggle("history-mode",!live);panel.hidden=live;
+  if(live){panel.replaceChildren();delete panel.dataset.timeKey;}else if(panel.dataset.timeKey!==key){panel.innerHTML=renderHistorical(c,selectedTime);panel.dataset.timeKey=key;for(const b of panel.querySelectorAll('[data-history-step="1"]'))b.disabled=byId("history-next").disabled;}
+ }
+ const estate=scope().priv.find(c=>c.id==="dashboards"),panel=byId("estate-history"),body=byId("estate-live");
+ if(estate&&panel&&body){panel.hidden=live;body.hidden=!live;if(live){panel.replaceChildren();delete panel.dataset.timeKey;}else if(panel.dataset.timeKey!==key){panel.innerHTML=renderHistorical(estate,selectedTime);panel.dataset.timeKey=key;}}
+}
+function changeTime(s){selectedTime=s;syncTime();applyHistory();}
+function initHistory(){
+ for(let h=0;h<24;h++)byId("history-hour").add(new Option(String(h).padStart(2,"0")+":00",String(h)));
+ syncTime();
+ byId("history-period").onchange=e=>changeTime(selection(e.target.value,selectedTime.date,selectedTime.hour));
+ byId("history-date").onchange=e=>{if(e.target.value&&e.target.value<=sydneyDate(Date.now()))changeTime(selection(selectedTime.period,e.target.value,selectedTime.hour));else syncTime();};
+ byId("history-hour").onchange=e=>changeTime(selection(selectedTime.period,selectedTime.date,Number(e.target.value)));
+ byId("history-prev").onclick=()=>changeTime(shiftSelection(selectedTime,-1));
+ byId("history-next").onclick=()=>changeTime(shiftSelection(selectedTime,1));
+ byId("history-today").onclick=()=>changeTime(selection(selectedTime.period==="live"?"day":selectedTime.period));
+ byId("history-latest").onclick=()=>changeTime(selection());
+ document.addEventListener("click",e=>{
+  const b=e.target.closest("[data-history-open],[data-estate-history],[data-history-step],[data-history-latest]");if(!b)return;
+  const el=b.closest(".monitor-card")??b.closest("#estate-section");
+  if(b.hasAttribute("data-history-open")||b.hasAttribute("data-estate-history")){changeTime(selection("day"));el?.querySelector(".card-history,#estate-history")?.scrollIntoView({block:"nearest"});return;}
+  const step=b.dataset.historyStep;
+  changeTime(step?shiftSelection(selectedTime,Number(step)):selection());
+  const replacement=step?el?.querySelector('[data-history-step="'+step+'"]'):el?.querySelector("[data-history-open],[data-estate-history]");replacement?.focus({preventScroll:true});
+ });
+ document.addEventListener("change",e=>{if(!e.target.matches("[data-capture-select]"))return;const el=e.target.closest(".monitor-card"),c=el?allViewCards().find(x=>x.id===el.dataset.cardId):scope().priv.find(x=>x.id==="dashboards");if(!c)return;const h=historicalView(c,selectedTime),r=h?.captures[Number(e.target.value)];e.target.closest(".history-captures").querySelector("[data-capture-body]").innerHTML=renderCapture(r);});
 }
 
 initPresentation();mountLock();byId("refresh").onclick=refresh;

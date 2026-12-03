@@ -23,4 +23,7 @@ jobs:
       - name: Store cards
         env:
           GH_TOKEN: ${{ secrets.MONITOR_GH_TOKEN }}
-        run: gh secret set MONITOR_AUTO_JSON --repo "$GITHUB_REPOSITORY" < auto.json
+        run: |
+          python3 -c 'import gzip,base64; b=b"gzip:"+base64.b64encode(gzip.compress(open("auto.json","rb").read())); assert len(b)<48000, "Compressed history exceeds secret limit"; open("auto.secret","wb").write(b)'
+          gh secret set MONITOR_AUTO_JSON --repo "$GITHUB_REPOSITORY" < auto.secret
+          rm -f auto.secret auto.json

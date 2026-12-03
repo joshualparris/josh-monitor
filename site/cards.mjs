@@ -1,5 +1,6 @@
 import {validateSeries,validatePartition,cardState,states,instant} from "./monitor-contract.mjs";
 import {sourceName,sourceLink,stateIcon} from "./presentation.mjs";
+import {historicalView} from "./history-nav.mjs";
 // One read-only presentation layer for public and decrypted private cards.
 export const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const statusText=states;
@@ -17,7 +18,7 @@ const dateValue=(m,now)=>{if(m.label==="Observed at (UTC)"&&Number.isFinite(time
 export function parseSeries(m){return validateSeries(m?.series);}
 export function lineChart(s){
  if(!validateSeries(s))return "";
- const p=s.points,valid=p.filter(x=>x.n!==null),lo=Math.min(...valid.map(x=>x.n)),hi=Math.max(...valid.map(x=>x.n)),pad=Math.max((hi-lo)*.12,s.unit.startsWith("%")?1:.2),min=lo-pad,max=hi+pad;
+ const p=s.points,valid=p.filter(x=>x.n!==null),lo=Math.min(...valid.map(x=>x.n)),hi=Math.max(...valid.map(x=>x.n)),pad=Math.max((hi-lo)*.12,s.unit.startsWith("%")?1:.2),min=(["steps","count","%","% RH","h","ms","kg","AQI"].includes(s.unit)?Math.max(0,lo-pad):lo-pad),max=(["%","% RH"].includes(s.unit)?Math.min(100,hi+pad):hi+pad);
  const x=t=>53+(t-p[0].at)/(p.at(-1).at-p[0].at)*242,y=n=>10+(max-n)/(max-min)*76;
  const gap={hourly:3600000,daily:86400000,monthly:32*86400000,sampled:90*60000}[s.kind];const chunks=[];let segment=[];
  for(let i=0;i<p.length;i++){if(p[i].n===null||(i&&p[i].at-p[i-1].at>gap)){if(segment.length)chunks.push(segment);segment=[];}if(p[i].n!==null)segment.push(p[i]);}if(segment.length)chunks.push(segment);
@@ -52,15 +53,32 @@ export function renderCard(r,now=Date.now(),scope="public"){
  const metrics=Array.isArray(r.metrics)?r.metrics.filter(m=>m&&typeof m.label==="string"):[],status=statusOf(r,now);
  const series=metrics.map(m=>({m,s:parseSeries(m)})).filter(x=>x.s);
  const used=new Set(series.map(x=>x.m));
- const primary=(priorityLabels[r.id]??[]).map(l=>get(metrics,l)).filter(m=>m&&exactScalar(m.value));
- if(!primary.length)primary.push(...metrics.filter(m=>!used.has(m)&&!isMeta(m.label)&&exactScalar(m.value)).slice(0,2));
+ const primary=(r.id.startsWith("fitbit-")?[metrics[0]?.label]:priorityLabels[r.id]??[]).map(l=>get(metrics,l)).filter(m=>m&&exactScalar(m.value));
+ if(!primary.length)primary.push(...metrics.filter(m=>!used.has(m)&&!isMeta(m.label)&&!/^Raw /i.test(m.label)&&exactScalar(m.value)).slice(0,2));
  primary.forEach(m=>used.add(m));
  const compare=partitionChart(r,metrics);
- const preview=metrics.filter(m=>!used.has(m)&&!isMeta(m.label)&&String(m.value??"").length<=48&&m.label.length<=60&&!(compare&&/^(P[012]|Live \/ protected|Private \/ none \/ stale)$/.test(m.label))).slice(0,r.id==="inkbird"?2:3);
+ const preview=metrics.filter(m=>!used.has(m)&&!isMeta(m.label)&&!/^Raw /i.test(m.label)&&String(m.value??"").length<=48&&m.label.length<=60&&!(compare&&/^(P[012]|Live \/ protected|Private \/ none \/ stale)$/.test(m.label))).slice(0,r.id==="inkbird"?2:3);
  const headline=primary.map(m=>'<div class="kpi"><span>'+esc(m.label)+'</span><strong>'+esc(valueText(m.value))+'</strong></div>').join("");
  const url=sourceLink(r),details='<div class="metric"><dt>Source</dt><dd>'+esc(sourceName(r))+(url?' · <a href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">Open source</a>':"")+'</dd></div><div class="metric"><dt>Scope</dt><dd>'+esc(scope)+'</dd></div>'+timeDetails(r)+metrics.map(m=>metricRow(m,now)).join("");
- return '<article class="card monitor-card" id="card-'+esc(encodeURIComponent(r.id))+'" data-card-id="'+esc(r.id)+'" data-status="'+status+'" data-scope="'+esc(scope)+'"><header class="card-heading"><h3>'+esc(r.name)+'</h3><span class="st"><span class="dot '+status+'" aria-hidden="true"></span>'+stateIcon[status]+' '+statusText[status]+'</span></header><p class="scope-label">'+esc(scope)+'</p><p class="card-summary">'+esc(primary.length&&status==='ok'&&primary.some(m=>String(r.summary??'').includes(String(m.value)))?'See readings below':safeSummary(r,now,status))+'</p><p class="card-age sub" data-age>'+esc(ageLabel(r,now))+'</p>'+(headline?'<div class="kpi-grid">'+headline+'</div>':"")+series.map(x=>lineChart(x.s)).join("")+compare+(preview.length?'<dl class="metric-list">'+preview.map(m=>metricRow(m,now)).join("")+'</dl>':"")+('<div class="card-actions"><button type="button" data-detail>Details</button><button type="button" data-pin aria-pressed="false" aria-label="Pin '+esc(r.name)+'">☆ Pin</button><button type="button" data-hide aria-pressed="false" aria-label="Hide '+esc(r.name)+'">Hide</button>'+(url?'<a class="card-link" href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">Open source ↗</a>':'')+'</div>')+('<details class="card-details"><summary>All readings &amp; source details ('+metrics.length+')</summary><dl class="metric-list">' +details+'</dl></details>')+'</article>';
+ return '<article class="card monitor-card" id="card-'+esc(encodeURIComponent(r.id))+'" data-card-id="'+esc(r.id)+'" data-status="'+status+'" data-scope="'+esc(scope)+'"><header class="card-heading"><h3>'+esc(r.name)+'</h3><span class="st"><span class="dot '+status+'" aria-hidden="true"></span>'+stateIcon[status]+' '+statusText[status]+'</span></header><p class="scope-label">'+esc(scope)+'</p><div class="card-live"><p class="card-summary">'+esc(primary.length&&status==='ok'&&primary.some(m=>String(r.summary??'').includes(String(m.value)))?'See readings below':safeSummary(r,now,status))+'</p><p class="card-age sub" data-age>'+esc(ageLabel(r,now))+'</p>'+(headline?'<div class="kpi-grid">'+headline+'</div>':"")+series.map(x=>lineChart(x.s)).join("")+compare+(preview.length?'<dl class="metric-list">'+preview.map(m=>metricRow(m,now)).join("")+'</dl>':"")+'</div><section class="card-history" hidden aria-label="Historical readings"></section>'+('<div class="card-actions"><button type="button" data-history-open>History</button><button type="button" data-detail>Details</button><button type="button" data-pin aria-pressed="false" aria-label="Pin '+esc(r.name)+'">☆ Pin</button><button type="button" data-hide aria-pressed="false" aria-label="Hide '+esc(r.name)+'">Hide</button>'+(url?'<a class="card-link" href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">Open source ↗</a>':'')+'</div>')+('<details class="card-details"><summary>All readings &amp; source details ('+metrics.length+')</summary><dl class="metric-list">' +details+'</dl></details>')+'</article>';
 }
 export function renderGroups(results,groups,now=Date.now(),scope="public"){
  return groups.map(g=>{const rows=results.filter(r=>r.group===g);if(!rows.length)return "";const rank={down:0,unavailable:1,stale:2,delayed:3,warn:4,unknown:5,unconfigured:6,protected:7,ok:8,disabled:9};rows.sort((a,b)=>rank[statusOf(a,now)]-rank[statusOf(b,now)]);return '<section class="monitor-group" id="group-'+esc(encodeURIComponent(g))+'"><h2>'+esc(g)+' <span class="group-count">'+rows.length+' cards</span></h2><div class="grid">'+rows.map(r=>renderCard(r,now,scope)).join("")+'</div></section>';}).join("");
+}
+
+const fullDate=new Intl.DateTimeFormat("en-AU",{timeZone:"Australia/Sydney",dateStyle:"medium",timeStyle:"short"});
+const calendarDate=new Intl.DateTimeFormat("en-AU",{timeZone:"UTC",dateStyle:"medium"});
+export function renderHistorical(card,selected){
+ const h=historicalView(card,selected);if(!h)return "";
+ const date=(p,s)=>s.kind==="daily"||s.kind==="monthly"?calendarDate.format(p.at):fullDate.format(p.at)+" Sydney";
+ const nav='<div class="history-card-nav"><button type="button" data-history-step="-1" aria-label="Previous period">‹</button><strong>'+esc(h.window.label)+'</strong><button type="button" data-history-step="1" aria-label="Next period">›</button><button type="button" data-history-latest>Latest</button></div>';
+ const charts=h.series.map(s=>{const actual=s.points.filter(p=>p.n!==null),last=actual.at(-1);return '<div class="history-reading"><span>'+esc(s.label)+'</span><strong>'+esc(num.format(last.n)+" "+s.unit)+'</strong><p class="sub">Last recorded in period · '+esc(date(last,s))+' · '+actual.length+' recorded '+(actual.length===1?'point':'points')+'</p>'+(actual.length>=2?lineChart(s):'<p class="sub">One recorded reading; no trend line.</p>')+'</div>';}).join("");
+ const latest=h.captures.at(-1);
+ const records=latest?'<details class="history-captures" '+(!charts?'open':'')+'><summary>Captured dashboard readings ('+h.captures.length+')</summary><p class="sub">Capture time is not necessarily measurement time. Rolling totals and status refer to that captured snapshot.</p><label>Choose captured time <select data-capture-select>'+h.captures.map((r,i)=>'<option value="'+i+'"'+(i===h.captures.length-1?' selected':'')+'>'+esc(fullDate.format(r.at))+'</option>').join("")+'</select></label><div data-capture-body>'+renderCapture(latest)+'</div></details>':"";
+ const empty=!charts&&!latest?'<p class="history-empty">No recorded data for this period.'+(selected.period==="hour"&&h.measurement?' This source reports daily values, not hourly readings.':'')+'</p>':"";
+ return nav+charts+records+empty+(h.available?'<p class="sub">Native source history is shown only where recorded. No estimates or backfilled zeroes.</p>':'');
+}
+export function renderCapture(r){
+ if(!r)return '<p class="sub">No capture selected.</p>';
+ return '<p class="sub">Captured '+esc(fullDate.format(r.at))+' Sydney · '+esc(new Date(r.at).toISOString())+(r.observedAt?' · Source timestamp '+esc(r.observedAt):' · Observation time not reported')+'</p><p class="sub">Status at capture: '+esc(states[r.status]??"Unknown")+'</p><dl class="metric-list">'+r.metrics.map(m=>metricRow(m,r.at)).join("")+'</dl>';
 }

@@ -91,4 +91,16 @@ if hrv:
             {"label": "Data ends", "value": f"{ld.isoformat()} ({lag} d before today)"},
             {"label": "Provenance", "value": "Health Connect export zip in Drive, rebuilt daily"}], "ms": 0})
 
-print(json.dumps({"cards": cards}))
+# Preserve actual daily values from each source, not inferred or repeated snapshot values.
+def history(label, unit, rows):
+    return {"label": label, "unit": unit, "kind": "daily", "points": [
+        {"at": int(dt.datetime.combine(d, dt.time(), dt.timezone.utc).timestamp()*1000), "n": round(v, 3)}
+        for d, v in sorted(rows)[-2000:] if v is not None]}
+for card in cards:
+    if card["id"] == "body":
+        card["historySeries"] = [history("Weight (Health Connect)", "kg", w), history("Body fat (Health Connect)", "%", f)]
+    elif card["id"] == "sleephist":
+        card["historySeries"] = [history("Sleep duration (Health Connect)", "h", days.items())]
+    elif card["id"] == "hrv":
+        card["historySeries"] = [history("HRV (Health Connect)", "ms", hrv.items()), history("Resting heart rate (Health Connect)", "bpm", rhr.items())]
+print(json.dumps({"cards": cards}, separators=(",", ":")))
