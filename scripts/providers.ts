@@ -766,8 +766,8 @@ async function runAllProbes(): Promise<ProbeResult[]> {
     import("./profile_cards").then((m) => m.profileCards()),
     import("./repo_feeds").then((m) => m.repoFeeds()),
     import("./inkbird").then(m=>m.inkbird()),
-    action1(), github(), vercel(), disabledProbe("strava","Strava (last 7 days)","Personal"), withings(), disabledProbe("spotify","Spotify (listening)","Personal"), pocketSmith(), nightActivity(), adzuna(), healthPipeline(), bushfire(), airQuality(), weather(), waterNsw(), openRouter(), deepSeek(), groqPool(),
-    elevenLabs(), cartesia(), streetView(), mapillary(), cloudflare(),
+    action1(), github(), vercel(), disabledProbe("strava","Strava (last 7 days)","Personal"), withings(), disabledProbe("spotify","Spotify (listening)","Personal"), pocketSmith(), nightActivity(), adzuna(), healthPipeline(), bushfire(), airQuality(), weather(), waterNsw(), openRouter(), disabledProbe("deepseek","DeepSeek","AI"), groqPool(),
+    elevenLabs(), cartesia(), disabledProbe("streetview","Google Street View","Maps"), mapillary(), cloudflare(),
   ]);
   return [...cards, ...feeds, ...rest];
 }
