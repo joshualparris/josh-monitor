@@ -58,8 +58,46 @@ async function connectedAccountCards(): Promise<any[]> {
 }
 
 const priv = [...extra, ...all.filter((r) => ["Fleet", "Code", "Hosting", "Personal"].includes(r.group)).map(short)];
+
+// CI evidence is separate from device patch posture or code-quality scores.
+async function systemWorkflowCards(): Promise<any[]> {
+  const token = process.env.MONITOR_GH_TOKEN;
+  if (!token) return [];
+  const sources = [
+    {id:"antislop-workflows",name:"AntiSlop verification workflows",repo:"Parris-Tech-Services/AntiSlop"},
+    {id:"autopatch-workflows",name:"AutoPatch build and security workflows",repo:"Parris-Tech-Services/autopatch-windows"}
+  ];
+  const results = await Promise.all(sources.map(async source => {
+    try {
+      const response=await fetch("https://api.github.com/repos/"+source.repo+"/actions/runs?per_page=20&status=completed",{
+        headers:{authorization:"Bearer "+token,accept:"application/vnd.github+json"},redirect:"error",signal:AbortSignal.timeout(12000)
+      });
+      if(!response.ok)return null;
+      const body=await response.json();
+      if(!Array.isArray(body.workflow_runs))return null;
+      const seen=new Set<string>();
+      const rows=body.workflow_runs.filter((run:any)=>{
+        if(typeof run.name!=="string"||typeof run.conclusion!=="string"||!Number.isFinite(Date.parse(run.created_at))||seen.has(run.name))return false;
+        seen.add(run.name);return true;
+      }).slice(0,10);
+      if(!rows.length)return null;
+      const failures=rows.filter((run:any)=>["failure","timed_out","action_required"].includes(run.conclusion)).length;
+      return {id:source.id,name:source.name,group:"Code",status:failures?"warn":"ok",summary:"Latest completed run per workflow (not device health or quality score)",metrics:[
+        {label:"Latest workflow records",value:rows.length},
+        {label:"Successful",value:rows.filter((run:any)=>run.conclusion==="success").length},
+        {label:"Failed or timed out / action required",value:failures},
+        ...rows.map((run:any)=>({label:run.name.slice(0,100),value:run.conclusion+" · "+run.created_at}))
+      ],ms:0,generatedAt:new Date().toISOString()};
+    }catch{return null;}
+  }));
+  return results.filter(Boolean);
+}
+
 const connectedCards = await connectedAccountCards();
 priv.push(...connectedCards);
+const workflowCards = await systemWorkflowCards();
+priv.push(...workflowCards);
+console.log("System workflow source IDs: "+(workflowCards.map(r=>r.id).join(", ")||"none"));
 // Include successful provider counters in the encrypted JoshHub view too.
 // Josh Monitor continues displaying these existing public-service counters in their original groups.
 priv.push(...all.filter(r=>["cloudflare","elevenlabs"].includes(r.id) && (r.status==="ok"||r.status==="warn") && r.metrics.length>0).map(short));
