@@ -16,20 +16,46 @@ h1{margin:8px 0 2px}h2{font-size:12px;letter-spacing:.12em;text-transform:upperc
 .hl input{width:70px;padding:4px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--fg)}
 .hl button{margin:8px 6px 0 0;padding:6px 10px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--fg);cursor:pointer}
 .lock input{padding:6px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--fg)}
+
+/* Readability system: hierarchy, whitespace, responsive cards and detail-on-demand. */
+*{box-sizing:border-box}main{max-width:1440px;padding:clamp(12px,2vw,28px)}body{font-size:16px;line-height:1.5}h1{font-size:clamp(28px,4vw,38px);letter-spacing:-.035em}
+h2{font-size:17px;letter-spacing:0;text-transform:none;margin:28px 0 12px;color:var(--fg);display:flex;align-items:baseline;gap:10px}
+.grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));align-items:start;gap:16px}
+.card{min-width:0;overflow-wrap:anywhere;border-radius:16px;padding:18px;box-shadow:0 2px 8px rgb(15 23 42 / .035)}
+.top{gap:12px;align-items:baseline}.top>span:first-child{min-width:0}
+.st{flex-shrink:0;white-space:normal;font-size:13px;color:var(--mut)}
+.row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:12px;align-items:start;font-size:14px;margin-top:10px}.row>span{min-width:0;overflow-wrap:anywhere}.row>span:last-child{text-align:right;font-variant-numeric:tabular-nums}.row svg{max-width:100%;display:block;margin-left:auto}
+a{color:var(--fg);text-underline-offset:3px}a:focus-visible,button:focus-visible,summary:focus-visible,input:focus-visible{outline:3px solid #0284c7;outline-offset:3px}
+button{cursor:pointer;font:inherit;color:var(--fg);background:var(--card);border:1px solid var(--line);padding:8px 12px;border-radius:8px}
+summary{cursor:pointer;font-size:14px;font-weight:600;line-height:1.6}
+.card-heading{display:flex;gap:12px;justify-content:space-between;align-items:flex-start}.card-heading h3{font-size:16px;line-height:1.35;margin:0;font-weight:700;min-width:0}.card-heading .st{white-space:nowrap}
+.card-summary{margin:7px 0 14px;color:var(--mut);font-size:14px;line-height:1.5}
+.group-count{font-size:13px;font-weight:400;color:var(--mut)}
+.kpi-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,110px),1fr));gap:8px;margin:12px 0}
+.kpi{background:var(--bg);border-radius:10px;padding:12px;min-width:0}.kpi span{display:block;font-size:13px;color:var(--mut);line-height:1.35}.kpi strong{display:block;font-size:clamp(22px,2.4vw,29px);line-height:1.2;letter-spacing:-.045em;font-variant-numeric:tabular-nums;margin-top:5px;overflow-wrap:anywhere}
+.metric-list{margin:10px 0 0}.metric{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start;gap:12px;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}.metric:last-child{border-bottom:0}.metric dt,.metric dd{min-width:0;overflow-wrap:anywhere}.metric dt{color:var(--mut)}.metric dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
+.metric-bar{height:6px;background:var(--line);border-radius:4px;margin-top:6px;overflow:hidden}.metric-bar i{display:block;height:100%;background:var(--bar);border-radius:4px}
+.card-details{border-top:1px solid var(--line);margin-top:14px;padding-top:10px}.card-details[open] .metric{grid-template-columns:1fr;gap:3px}.card-details[open] .metric dd{text-align:left}
+.card-link{display:inline-block;margin-top:12px;font-weight:600;font-size:14px}
+.mini-chart,.compare-chart{margin:14px 0;padding:12px 0 0;border-top:1px solid var(--line)}.mini-chart figcaption{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap;font-size:13px;color:var(--mut)}.mini-chart figcaption strong{font-variant-numeric:tabular-nums;color:var(--fg)}
+.chart-svg{display:block;width:100%;height:auto;max-height:110px;margin-top:5px}.temp-chart{color:#b45309}.cool-chart{color:#0369a1}.chart-axis{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:var(--mut)}.chart-axis span:last-child{text-align:right}
+.chart-table{margin-top:5px;color:var(--mut)}.chart-table table{width:100%;border-collapse:collapse;font-size:13px;color:var(--fg);text-align:left}.chart-table th,.chart-table td{padding:5px;border-bottom:1px solid var(--line)}.chart-table td{text-align:right}
+.compare-chart figcaption{font-weight:600;font-size:14px;margin-bottom:8px}.compare-row{display:grid;grid-template-columns:1fr auto;gap:2px 12px;margin-top:9px;font-size:13px}.compare-row strong{font-variant-numeric:tabular-nums}.compare-row .metric-bar{grid-column:1/-1;margin:0}
+.dashboard-category summary{display:flex;justify-content:space-between;gap:8px}.dashboard-entry{padding:10px 0;border-bottom:1px solid var(--line);font-size:14px}.dashboard-entry:last-child{border-bottom:0}.dashboard-entry p{font-size:13px;margin:4px 0;color:var(--mut)}
+@media(prefers-color-scheme:dark){.temp-chart{color:#fbbf24}.cool-chart{color:#7dd3fc}}
+@media(max-width:380px){.card{padding:13px}.card-heading{flex-wrap:wrap}.metric{grid-template-columns:1fr;gap:3px}.metric dd{text-align:left}}
+
 </style></head><body><main>
 <h1>Josh Monitor</h1><p class="sub" id="meta">Loading…</p>
 <h2>My health (Fitbit, automatic)</h2><div class="card hl" id="hl"></div>
 <div id="trends"></div><div id="out"></div><div id="priv"></div></main>
-<script>
-const L={ok:"OK",warn:"Attention",down:"Down",unconfigured:"Not configured"};
+<script type="module">
+import {renderGroups,esc} from "./cards.mjs";
 const G=["Health","Environment","AI","Voice","Maps","Edge"];
-const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 fetch("data.json?"+Date.now()).then(r=>r.json()).then(d=>{
  const n={};d.results.forEach(r=>n[r.status]=(n[r.status]||0)+1);
  document.getElementById("meta").textContent=`${n.ok||0} OK · ${n.warn||0} need attention · ${n.down||0} down · snapshot ${new Date(d.generatedAt).toLocaleString()} (refreshes about every 15 min)`;
- document.getElementById("out").innerHTML=G.map(g=>{const rs=d.results.filter(r=>r.group===g);if(!rs.length)return"";
-  return `<h2>${g}</h2><div class="grid">`+rs.map(r=>`<div class="card"><div class="top"><span>${esc(r.name)}</span><span class="st"><span class="dot ${r.status}"></span>${L[r.status]}</span></div><div class="sub">${esc(r.summary)}</div>`+
-  r.metrics.map(m=>`<div><div class="row"><span>${esc(m.label)}</span><span>${esc(m.value)}</span></div>${m.pct!=null?`<div class="bar"><i style="width:${Math.max(0,Math.min(100,m.pct))}%"></i></div>`:""}</div>`).join("")+`</div>`).join("")+`</div>`}).join("");
+ document.getElementById("out").innerHTML=renderGroups(d.results,G);
 }).catch(e=>document.getElementById("meta").textContent="Could not load data: "+e);
 
 // ---- health: automatic, from the Fitbit (Google Health) public feed ----
@@ -71,10 +97,12 @@ function renderDash(r){
  return "<h2>Dashboard of dashboards</h2><div class='sub' style='margin:-4px 0 10px'>"+esc(d.summary)+" · checked every 15 min</div><div class='card' style='margin-bottom:12px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px'><label style='display:flex;gap:8px;align-items:center;cursor:pointer;font-weight:600'><input id='dash-deployed-only' type='checkbox' checked> Hide entries without a deployed link</label><span id='dash-visible-count' class='sub' role='status' aria-live='polite'></span></div><div id='dash-filter-results'></div>";
 }
 function dashboardCards(rows){
- const cls=x=>x.live==="down"||x.live==="missing"?"down":x.live==="none"?"unconfigured":(x.live==="repo"&&/last push \d+ mo ago/.test(x.note)&&parseInt((x.note.match(/(\d+) mo ago/)||[0,0])[1])>=6)?"warn":"ok";
  const cats=[...new Set(rows.map(x=>x.cat))];
+ const labels={up:"Reachable",locked:"Protected",down:"Failed",missing:"Missing",none:"No site",repo:"Repository"};
+ const link=(v,name)=>{try{const u=new URL(v);if(u.protocol!=="https:"||u.username||u.password)return esc(name);return '<a href="'+esc(u.href)+'" target="_blank" rel="noopener noreferrer">'+esc(name)+'</a>'}catch{return esc(name)}};
  if(!rows.length)return "<p class='sub'>No entries match this filter.</p>";
- return "<div class='grid'>"+cats.map(c=>"<div class='card'><div class='top'><span>"+esc(c)+"</span><span class='st'>"+rows.filter(x=>x.cat===c).length+"</span></div>"+rows.filter(x=>x.cat===c).map(x=>"<div class='row' style='gap:8px;align-items:flex-start'><span><span class='dot "+cls(x)+"'></span>"+(x.url?"<a href='"+esc(x.url)+"' target='_blank' rel='noopener'>"+esc(x.name)+"</a>":esc(x.name))+(x.repoUrl&&x.repoUrl!==x.url?" <a class='sub' style='font-size:11px' href='"+esc(x.repoUrl)+"' target='_blank' rel='noopener'>code</a>":"")+"</span><span class='sub' style='font-size:11px;text-align:right'>"+esc(x.note)+"</span></div>").join("")+"</div>").join("")+"</div>"}
+ return '<div class="grid">'+cats.map(c=>{const group=rows.filter(x=>x.cat===c);return '<details class="card dashboard-category"><summary><span>'+esc(c)+'</span><span class="st">'+group.length+' entries</span></summary>'+group.map(x=>'<div class="dashboard-entry"><strong>'+link(x.url,x.name)+'</strong> <span class="st">· '+esc(labels[x.live]??"Unknown")+'</span>'+(x.repoUrl&&x.repoUrl!==x.url?' · '+link(x.repoUrl,"code"):"")+'<p>'+esc(x.note)+'</p></div>').join("")+'</details>'}).join("")+'</div>';
+}
 
 function mountDashboardFilter(r){
  const d=r.find(x=>x.id==="dashboards");
@@ -109,17 +137,11 @@ async function unlock(pw,enc){const km=await crypto.subtle.importKey("raw",new T
  return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:"AES-GCM",iv:b64(enc.iv)},key,b64(enc.data))))}
 fetch("private.json?"+Date.now()).then(r=>r.json()).then(enc=>{
  const el=document.getElementById("priv");
- el.innerHTML=`<h2>Fleet, code &amp; hosting (passcode)</h2><div class="card lock"><input id="pw" type="password" placeholder="Passcode" autocomplete="current-password"> <button id="go">Unlock</button> <span class="sub" id="pm"></span></div>`;
+ function mountLock(){el.innerHTML=`<h2>Private monitoring (passcode)</h2><div class="card lock"><input id="pw" type="password" aria-label="Monitor passcode" placeholder="Passcode" autocomplete="current-password"> <button id="go">Unlock</button> <span class="sub" id="pm"></span></div>`;
  document.getElementById("go").onclick=async()=>{try{const r=await unlock(document.getElementById("pw").value,enc);
-  el.innerHTML=""+["Fleet","Code","Hosting","Personal"].map(g=>"<h2>"+g+"</h2><div class='grid'>"+r.filter(x=>x.group===g).map(x=>`<div class="card"><div class="top"><span>${esc(x.name)}</span><span class="st"><span class="dot ${x.status}"></span>${L[x.status]}</span></div><div class="sub">${esc(x.summary)}</div>`+x.metrics.map(m=>`<div><div class="row"><span>${esc(m.label)}</span><span>${esc(m.value)}</span></div>${m.pct!=null?`<div class="bar"><i style="width:${Math.max(0,Math.min(100,m.pct))}%"></i></div>`:""}</div>`).join("")+"</div>").join("")+"</div>").join("")+renderDash(r);mountDashboardFilter(r);mountPrivateCameraLink(el);mountInkbirdLink(el,r)}
-  catch{document.getElementById("pm").textContent="Wrong passcode"}}}).catch(()=>{});
-
-// The link is fixed; all measured values remain in the encrypted personal card.
-function mountInkbirdLink(el,results){
- const result=results.find(x=>x.id==="inkbird");if(!result)return;
- const card=[...el.querySelectorAll(".card")].find(c=>c.querySelector(".top span")?.textContent===result.name);if(!card)return;
- const link=document.createElement("a");link.href="https://dadlan-inkbird.vercel.app/";link.target="_blank";link.rel="noopener noreferrer";link.textContent="Open Inkbird dashboard";link.style.display="inline-block";link.style.marginTop="12px";link.style.color="inherit";card.append(link);
-}
+  el.innerHTML='<div class="private-toolbar"><h2>Private monitoring</h2><button id="relock" type="button">Lock readings</button></div>'+renderGroups(r,["Personal","Fleet","Code","Hosting"])+renderDash(r);mountDashboardFilter(r);mountPrivateCameraLink(el);document.getElementById("relock").onclick=()=>mountLock();}
+  catch{const message=document.getElementById("pm");if(message)message.textContent="Could not unlock readings";else mountLock()}};}
+ mountLock();}).catch(()=>{document.getElementById("priv").textContent="Private snapshot unavailable."});
 
 // ---- trends from history.json (hourly points kept by the snapshot job) ----
 fetch("history.json?"+Date.now()).then(r=>r.json()).then(h=>{const pts=h.points||[];if(pts.length<3)return;
