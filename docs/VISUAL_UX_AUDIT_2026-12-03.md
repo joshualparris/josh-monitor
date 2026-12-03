@@ -43,18 +43,20 @@ JoshHub remains the canonical super app; Josh Monitor remains the monitoring pro
 
 ### P0 — reliable at-a-glance monitoring (1–12)
 
-- [ ] 01. Above-fold overview: snapshot timestamp, failed checks, actionable warnings, stale/unavailable sources; distinguish public vs unlocked scope.
-- [ ] 02. Global attention queue, actionable plain-language cause, source link; distinguish failed, protected, delayed, stale, unknown, disabled and healthy; never count warnings twice.
-- [ ] 03. Explicit observation, collection and publication timestamps, Sydney display with UTC on detail.
-- [ ] 04. Live age labels; manual refresh and visible next-refresh indicator; fetch on sensible cadence while visible; do not store passcode; re-unlock if required or retain key only in memory with explicit lock.
-- [ ] 05. Replace disappearing expired connector cards with unavailable/stale state and last verified observation where securely retained.
-- [ ] 06. Fix misleading 'today' and 'live' labels; render latest recorded day, not today if old; display per-metric dates and incomplete coverage.
-- [ ] 07. Replace old sparkline with timestamp-aware missing-data-aware charts; gap on missing samples; never interpolate unobserved points.
-- [ ] 08. Label numeric Y axes, units and time range, use zero baseline for bars and disclose truncated line scales; comparable scales where meaningful.
-- [ ] 09. Move all card sources/technical data to a consistent details drawer; preserve raw and exact values.
-- [ ] 10. Ensure every encrypted card group is navigable; dedupe by stable ID/scope; public and private totals must not mislead.
-- [ ] 11. Validate chart values, timestamp order, ranges and denominators in a typed contract; null and zero are distinct; no string scraping as authoritative chart data.
-- [ ] 12. Privacy review of public feeds and client-rendering; never send private data to third-party chart services, never publish decrypted screenshots; keep current encryption/lock and no extra secrets.
+**Implementation status (2026-12-03): 9 complete, 3 partial.** [Merged implementation](https://github.com/joshualparris/josh-monitor/commit/8304e8c3bd7b41fcfba88d2cfea1fb4c835fdef4), [passing unit and synthetic Chromium checks](https://github.com/joshualparris/josh-monitor/actions/runs/47023826842), [successful production build and Pages deployment](https://github.com/joshualparris/josh-monitor/actions/runs/47023968309). See [implementation notes](P0_MONITORING.md). Unknown source timestamps are labelled not reported; old text-only chart sources remain readable until their next successful structured import; last values are retained where available from the encrypted source, not fabricated when the source is unreachable. Production publication is verified by Actions; actual owner-passcode browser session has not been independently tested. Checkboxes indicate implemented scope with available evidence, not full accessibility or live-data certification.
+
+- [x] 01. Above-fold overview: snapshot timestamp, failed checks, actionable warnings, stale/unavailable sources; distinguish public vs unlocked scope.
+- [x] 02. Global attention queue, actionable plain-language cause, source link; distinguish failed, protected, delayed, stale, unknown, disabled and healthy; never count warnings twice.
+- [x] 03. Explicit observation, collection and publication timestamps, Sydney display with UTC on detail.
+- [x] 04. Live age labels; manual refresh and visible next-refresh indicator; fetch on sensible cadence while visible; do not store passcode; re-unlock if required or retain key only in memory with explicit lock.
+- [x] 05. Replace disappearing expired connector cards with unavailable/stale state and last verified observation where securely retained.
+- [ ] 06. Fix misleading 'today' and 'live' labels; render latest recorded day, not today if old; display per-metric dates and incomplete coverage. **Partial:** recorded-date labels corrected; expected-calendar-day coverage denominators still need explicit treatment.
+- [x] 07. Replace old sparkline with timestamp-aware missing-data-aware charts; gap on missing samples; never interpolate unobserved points.
+- [x] 08. Label numeric Y axes, units and time range, use zero baseline for bars and disclose truncated line scales; comparable scales where meaningful.
+- [ ] 09. Move all card sources/technical data to a consistent details drawer; preserve raw and exact values. **Partial:** shared card details and exact chart tables implemented; source links and metadata are not yet uniform across every special card.
+- [x] 10. Ensure every encrypted card group is navigable; dedupe by stable ID/scope; public and private totals must not mislead.
+- [x] 11. Validate chart values, timestamp order, ranges and denominators in a typed contract; null and zero are distinct; no string scraping as authoritative chart data.
+- [ ] 12. Privacy review of public feeds and client-rendering; never send private data to third-party chart services, never publish decrypted screenshots; keep current encryption/lock and no extra secrets. **Partial:** explicit public allowlist, local chart rendering, encryption/relock tests and error-string removal implemented; owner confirmation and full privacy review of existing public Fitbit feed remain outstanding.
 
 ### P1 — coherent navigation and design system (13–24)
 
@@ -107,7 +109,7 @@ Apache ECharts — strongest candidate for Monitor interactive explorer: dataset
 
 ## Acceptance and next step
 
-First implement P0 with tests, then navigation/design tokens, then an ECharts prototype and typed series contract, then card-by-card domain redesign. Do not change unrelated data collectors or duplicate JoshHub registry. Document decisions and measure baseline before claiming improvement. This is the research and backlog checkpoint only.
+First implement P0 with tests, then navigation/design tokens, then an ECharts prototype and typed series contract, then card-by-card domain redesign. Do not change unrelated data collectors or duplicate JoshHub registry. Document decisions and measure baseline before claiming improvement. The original baseline above remains a historical research checkpoint; the P0 checklist records subsequent implementation progress. P1 and P2 remain open.
 
 
 ## Owner correction — 2026-12-03
