@@ -16,13 +16,29 @@ export const publicIds=new Set(["weather","waternsw","fire","air","adzuna","mapi
 export function uniqueCards(cards){const seen=new Set();return (Array.isArray(cards)?cards:[]).filter(c=>c&&typeof c.id==="string"&&c.id&&typeof c.name==="string"&&typeof c.group==="string"&&Array.isArray(c.metrics)&&!seen.has(c.id)&&seen.add(c.id));}
 export function chartNumber(m){return finite(m?.numeric)?m.numeric:finite(m?.value)?m.value:null;}
 export const states={ok:"Healthy",warn:"Attention",down:"Failed",unconfigured:"Not configured",stale:"Stale",delayed:"Delayed",unknown:"Unknown",disabled:"Disabled",protected:"Protected",unavailable:"Unavailable"};
-export function cardState(c,now=Date.now()){
+export function sourceState(c,now=Date.now()){
  const state=Object.hasOwn(states,c.state)?c.state:Object.hasOwn(states,c.status)?c.status:"unknown";
  if(["disabled","down","unconfigured","unknown","unavailable","protected"].includes(state))return state;
- const observed=instant(c.observedAt),published=instant(c.publishedAt);
+ const observed=instant(c.observedAt);
  if(finite(c.freshForMs)&&c.freshForMs>0&&Number.isFinite(observed)&&now-observed>c.freshForMs)return c.id.startsWith("connector-")&&now-observed<=10800000?"delayed":"stale";
- if(Number.isFinite(published)&&now-published>35*60000)return "stale";
  return state;
+}
+export const SNAPSHOT_LATE_MS=35*60000;
+export function cardState(c,now=Date.now()){
+ const state=sourceState(c,now),published=instant(c.publishedAt);
+ return state==="ok"&&Number.isFinite(published)&&now-published>SNAPSHOT_LATE_MS?"stale":state;
+}
+// A publication delay is one shared issue, not a failure of every source.
+export function attentionModel(cards,publication,now=Date.now()){
+ const rows=uniqueCards(cards),order=["down","unavailable","stale","delayed","warn","unknown","unconfigured"];
+ const issues=rows.map(card=>({card,state:sourceState(card,now)})).filter(x=>order.includes(x.state)).sort((a,b)=>order.indexOf(a.state)-order.indexOf(b.state));
+ const late=new Map();
+ const add=(t,id)=>{if(!Number.isFinite(t)||now-t<=SNAPSHOT_LATE_MS)return;if(!late.has(t))late.set(t,new Set());if(id)late.get(t).add(id);};
+ add(instant(publication));
+ for(const c of rows)add(instant(c.publishedAt),c.id);
+ // The public header and cards normally refer to exactly the same publication.
+ const snapshots=[...late].map(([at,ids])=>({at,ageMinutes:Math.floor((now-at)/60000),affected:ids.size})).sort((a,b)=>a.at-b.at);
+ return {issues,snapshots,issueCount:issues.length+snapshots.length};
 }
 export function counts(cards,now=Date.now()){const out=Object.fromEntries(Object.keys(states).map(k=>[k,0]));for(const c of uniqueCards(cards))out[cardState(c,now)]++;return out;}
 export function normalizeTimedRows(rows,key,unit,kind,label,timeKey="t"){

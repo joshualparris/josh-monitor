@@ -74,3 +74,6 @@ body dialog{color:var(--fg);background:var(--card);border:1px solid var(--line);
 @media(max-width:760px){body .app-shell{display:block}.sidebar{display:none}body main{padding:12px}.view-controls label:first-child{display:grid}.view-controls{position:sticky;top:0;z-index:3;background:var(--bg);padding:6px 0;width:100%}.filter-grid{grid-template-columns:1fr 1fr}body .grid>.card,body .grid>.monitor-card:has(.mini-chart){grid-column:span 12}}
 @media(max-width:380px){.filter-grid{grid-template-columns:1fr}.view-controls label{max-width:100%}}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+
+/* Shared publication delay is displayed once; individual source issues are optional detail. */
+.attention-panel{margin-top:14px;border-top:1px solid var(--line);padding-top:12px}.attention-panel h3{font-size:15px;margin:0 0 8px}.attention-compact{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;padding:8px 0;font-size:13px}.attention-compact strong{color:var(--fg)}.attention-compact span{color:var(--mut);flex:1 1 240px}.attention-compact a{white-space:nowrap;font-size:12px}.source-issues{margin-top:6px}.source-issues summary{color:var(--fg);padding:6px 0}.attention-clear{font-size:13px;margin:10px 0 0}
