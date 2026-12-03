@@ -23,6 +23,7 @@
 <script type="module">
 import {renderGroups,renderCard,esc,lineChart,drawSeries,ageLabel,statusOf,timeDetails,renderHistorical,renderCapture,renderEstateAnalytics} from "./cards.mjs";
 import {mountAnalytics} from "./analytics.mjs";
+import {estateLabels,estatePage,estateTable} from "./quality.mjs";
 mountAnalytics(document,drawSeries);
 import {partitionCards,counts,states,instant,attentionModel,normalizeTimedRows,uniqueCards,finite,publicIds} from "./monitor-contract.mjs";
 import {sections,sectionOf,matchCard,cleanPrefs,defaultPrefs,sourceName,stateIcon} from "./presentation.mjs";
@@ -97,7 +98,7 @@ function hasDeployedLink(x){
 }
 function renderDash(r){
  const d=r.find(x=>x.id==="dashboards");if(!d)return "";
- return "<section id='estate-section'><h2 id='estate-evidence'>Dashboard of dashboards</h2><button type='button' data-estate-history>History</button><section id='estate-history' hidden></section><div id='estate-live'><div class='sub' style='margin:-4px 0 10px'>"+esc(d.summary)+" · checked every 15 min</div>"+renderEstateAnalytics(d)+"<div class='card' style='margin-bottom:12px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px'><label style='display:flex;gap:8px;align-items:center;cursor:pointer;font-weight:600'><input id='dash-deployed-only' type='checkbox' checked> Hide entries without a deployed link</label><span id='dash-visible-count' class='sub' role='status' aria-live='polite'></span></div><div id='dash-filter-results'></div><details class='card card-details'><summary>Source details</summary><p>Canonical JoshHub registry and deduplicated HTTP probes. Protected is not an outage. <a href='https://joshhub-backup.onrender.com/estate/dashboards'>Open canonical registry</a></p><dl class='metric-list'>"+timeDetails(d)+"</dl></details></div></section>";
+ return "<section id='estate-section'><h2 id='estate-evidence'>Dashboard of dashboards</h2><button type='button' data-estate-history>History</button><section id='estate-history' hidden></section><div id='estate-live'><div class='sub' style='margin:-4px 0 10px'>"+esc(d.summary)+" · checked every 15 min</div>"+renderEstateAnalytics(d)+"<div class='card' style='margin-bottom:12px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px'><label style='display:flex;gap:8px;align-items:center;cursor:pointer;font-weight:600'><input id='dash-deployed-only' type='checkbox' checked> Hide entries without a deployed link</label><span id='dash-visible-count' class='sub' role='status' aria-live='polite'></span><div class='estate-filters'><label>Search deployment evidence <input type='search' id='estate-query'></label><label>Status <select id='estate-status'><option value=''>All statuses</option></select></label><label>Sort by <select id='estate-sort'><option value='name'>Project</option><option value='cat'>Category</option><option value='live'>Status</option><option value='ms'>Response time</option></select></label><label>Order <select id='estate-order'><option value='asc'>Ascending</option><option value='desc'>Descending</option></select></label><label>Rows <select id='estate-size'><option>10</option><option selected>25</option><option>50</option><option>100</option></select></label></div></div><div id='dash-filter-results'></div><div class='estate-pagination'><button type='button' id='estate-prev'>Previous page</button><span id='estate-page' role='status'></span><button type='button' id='estate-next'>Next page</button></div><details class='card card-details'><summary>Source details</summary><p>Canonical JoshHub registry and deduplicated HTTP probes. Protected is not an outage. <a href='https://joshhub-backup.onrender.com/estate/dashboards'>Open canonical registry</a></p><dl class='metric-list'>"+timeDetails(d)+"</dl></details></div></section>";
 }
 function dashboardCards(rows){
  const cats=[...new Set(rows.map(x=>x.cat))];
@@ -108,18 +109,17 @@ function dashboardCards(rows){
 }
 
 function mountDashboardFilter(r){
- const d=r.find(x=>x.id==="dashboards");
- const check=document.getElementById("dash-deployed-only"),out=document.getElementById("dash-filter-results"),count=document.getElementById("dash-visible-count");
+ const d=r.find(x=>x.id==="dashboards"),check=byId("dash-deployed-only"),out=byId("dash-filter-results"),count=byId("dash-visible-count");
  if(!d||!check||!out||!count)return;
- const all=Array.isArray(d.dash)?d.dash:[];
+ const all=Array.isArray(d.dash)?d.dash:[],query=byId("estate-query"),status=byId("estate-status"),sort=byId("estate-sort"),order=byId("estate-order"),size=byId("estate-size"),prev=byId("estate-prev"),next=byId("estate-next");
+ let page=1;
+ for(const [v,label] of Object.entries(estateLabels))status.add(new Option(label,v));
  try{check.checked=localStorage.getItem("josh-monitor-deployed-only")!=="false"}catch{}
- const update=()=>{
-  const rows=check.checked?all.filter(hasDeployedLink):all;
-  out.innerHTML=dashboardCards(rows);
-  count.textContent=rows.length+" of "+all.length+" entries"+(check.checked?" · "+(all.length-rows.length)+" hidden":"");
+ const update=()=>{const result=estatePage(all,{query:query.value,status:status.value,sort:sort.value,direction:order.value,page,pageSize:Number(size.value),deployed:check.checked});page=result.page;
+  out.innerHTML=estateTable(result.rows,d.generatedAt??d.publishedAt)+(result.total?"":"<p>No matching evidence.</p>");count.textContent=result.total+" of "+all.length+" entries";byId("estate-page").textContent="Page "+page+" of "+result.pages;prev.disabled=page<=1;next.disabled=page>=result.pages;
  };
- check.addEventListener("change",()=>{try{localStorage.setItem("josh-monitor-deployed-only",String(check.checked))}catch{}update()});
- update();
+ for(const el of [query,status,sort,order,size,check])el.addEventListener(el===query?"input":"change",()=>{page=1;if(el===check)try{localStorage.setItem("josh-monitor-deployed-only",String(check.checked))}catch{}update();});
+ prev.onclick=()=>{page--;update();};next.onclick=()=>{page++;update();};update();
 }
 
 function mountPrivateCameraLink(el){
