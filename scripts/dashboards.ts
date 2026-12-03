@@ -1,0 +1,115 @@
+/* Dashboard of dashboards: every dashboard/app Josh has built, with a live check and a link.
+   Entry: [category, name, website url | null, repo "owner/name" | null, link-only url | null]
+   - website url is fetched (up / locked / down); repo is looked up on GitHub (last push, archived, missing);
+   - link-only is shown as a link but not probed (e.g. a folder inside a repo already probed). */
+type E = [string, string, string | null, string | null, string | null];
+const GH = "https://github.com/";
+const P = "Parris-Tech-Services/", J = "joshualparris/";
+const E_: E[] = [
+  ["Personal & life", "JoshHub (Living OS)", null, P + "JoshHub", null],
+  ["Personal & life", "JoshHub (original)", null, J + "JoshHub", null],
+  ["Personal & life", "JoshHub Local", null, P + "JoshHub-Local", null],
+  ["Personal & life", "Josh.AI Personal Intelligence Dashboard", "https://josh-dashboard-black.vercel.app/app/dashboard.html", P + "JoshDashboard", null],
+  ["Personal & life", "JoshDashboard 2", null, J + "JoshDashboard2", null],
+  ["Personal & life", "JoshDashboard 3 (code-quality audit)", null, P + "JoshDashboard3", null],
+  ["Personal & life", "JoshDashboard 4 (security & plugins)", null, J + "JoshDashboard4", null],
+  ["Personal & life", "LifeHub Dashboard", null, P + "lifehubdashboard", null],
+  ["Personal & life", "LifeHub (original, now an RPG)", null, P + "LifeHub", null],
+  ["Personal & life", "Parris Life Dashboard", null, P + "Parris-Life-Dashboard", null],
+  ["Personal & life", "JoshHub Apps catalogue", "https://josh-hub-96no.vercel.app/apps", null, null],
+  ["Personal & life", "JoshMemory Deployments", "https://joshualparris.github.io/JoshMemory/deployments.html", J + "JoshMemory", null],
+  ["Data & productivity", "Trace (Personal Analytics Studio)", null, P + "Trace", null],
+  ["Data & productivity", "JoshPlatform", null, P + "JoshPlatform", null],
+  ["Data & productivity", "Waypoint", null, P + "Waypoint", null],
+  ["Data & productivity", "ClearCore", null, P + "ClearCore", null],
+  ["Data & productivity", "Realms Atlas", null, J + "realms-atlas", null],
+  ["Data & productivity", "MSPQuest / JoshHub", null, P + "MSPQuest-JoshHub", null],
+  ["Data & productivity", "JoshProfile (Streamlit, local)", null, null, null],
+  ["Data & productivity", "Josh's Drive Map v3-v5 (HTML artifacts)", null, null, null],
+  ["Data & productivity", "Google Chat Operational Archive (HTML)", null, null, null],
+  ["Health & wellbeing", "HealthLens", "https://health-lens-rust.vercel.app/", P + "HealthLens", null],
+  ["Health & wellbeing", "JoshHealth", null, P + "JoshHealth", null],
+  ["Health & wellbeing", "Earlier Sleep", null, null, GH + P + "JoshHealth/tree/main/earlier-sleep"],
+  ["Health & wellbeing", "Inkbird Bedroom Climate", null, null, GH + P + "DadlanControlCentre/tree/main/live/inkbird"],
+  ["Health & wellbeing", "JoshHealth HRV Dashboard", null, null, GH + P + "JoshHealth/blob/main/src/components/HrvDashboard.jsx"],
+  ["Health & wellbeing", "JoshHealth Supabase Dashboard", null, null, GH + P + "JoshHealth/blob/main/src/components/SupabaseDashboard.jsx"],
+  ["Health & wellbeing", "Health Data Manager", null, P + "Health-Data-Manager", null],
+  ["Health & wellbeing", "Sleepy", null, J + "Sleepy", null],
+  ["Health & wellbeing", "HeartCalm", null, P + "HeartCalm", null],
+  ["Health & wellbeing", "Gentle Movement", null, P + "GentleMovement", null],
+  ["Health & wellbeing", "Cold & Flu App", null, P + "ColdFluApp", null],
+  ["Health & wellbeing", "FaithHub", null, P + "FaithHub", null],
+  ["Health & wellbeing", "HealthLens 60-day dashboard (private HTML)", null, null, null],
+  ["Health & wellbeing", "Health Connect Deep Analysis (HTML)", null, null, null],
+  ["Finance & household", "Parris Family Financial Dashboard", "https://parris-finance-insights-private.vercel.app/", null, null],
+  ["Finance & household", "Parris Budget App", "https://parris-budget-app-delta.vercel.app/dashboard", P + "ParrisBudgetApp", null],
+  ["Finance & household", "Financial Archive", "https://parris-budget-app-delta.vercel.app/finance-archive", null, null],
+  ["Finance & household", "Parris Dubbo Mover (+ property comparison)", null, P + "pdm-parris-dubbo-mover", null],
+  ["Finance & household", "UPA Financial Atlas", "https://upa-financial-atlas.vercel.app/", null, null],
+  ["IT, infrastructure & AI", "DadLAN Control Centre", null, P + "DadlanControlCentre", null],
+  ["IT, infrastructure & AI", "ForgeGrid Coordinator", null, P + "ForgeGrid", null],
+  ["IT, infrastructure & AI", "ForgeGrid Compute Monitor", null, null, GH + P + "ForgeGrid/tree/main/scripts/compute-monitor"],
+  ["IT, infrastructure & AI", "AutoPatch Cloud", "https://autopatch-cloud-enrolment.parris-neathaustralia.workers.dev/dashboard", null, null],
+  ["IT, infrastructure & AI", "AutoPatch AI", null, null, GH + J + "JoshDashboard4/tree/main/security/autopatch-ai"],
+  ["IT, infrastructure & AI", "AntiSlop Quality Dashboard", null, P + "AntiSlop", null],
+  ["IT, infrastructure & AI", "Plugin Mission Control", null, null, GH + J + "JoshDashboard4/tree/main/plugin-mission-control"],
+  ["IT, infrastructure & AI", "Josh Monitor (this page)", "https://joshualparris.github.io/josh-monitor/", J + "josh-monitor", null],
+  ["IT, infrastructure & AI", "FurMark GPU History", null, P + "furmark-history", null],
+  ["IT, infrastructure & AI", "LLM Accountability GUI", null, P + "LLMAccountability", null],
+  ["IT, infrastructure & AI", "DadLAN Local Qwen (local only)", null, null, null],
+  ["Business & education", "AssetFlow E-waste Dashboard", "https://dubbo-ewaste-app.vercel.app/dashboard", J + "DubboEwaste", null],
+  ["Business & education", "Repair Cafe Volunteer Hub", "https://dubbo-ewaste-app.vercel.app/repair-cafe-volunteers/", null, null],
+  ["Business & education", "Repair Cafe Contacts", "https://dubbo-ewaste-app.vercel.app/repair-cafe-volunteers/contacts", null, null],
+  ["Business & education", "AvancePD Dashboard", null, P + "AvancePD", null],
+  ["Business & education", "DCS Companion", null, P + "DCSCompanion", null],
+  ["Business & education", "DCS Professional Development", null, P + "DCSProfessionalDevelopment", null],
+  ["Business & education", "DCS Prep Hub", "https://dcs-prep.vercel.app/", null, null],
+  ["Business & education", "KaseyaFieldOps", null, P + "KaseyaFieldOps", null],
+  ["Business & education", "WorkPlanner", null, P + "WorkPlanner", null],
+  ["Business & education", "WorkApp", null, P + "WorkApp", null],
+  ["Gaming & creative", "JoshRS Bot Fleet Dashboard", null, P + "JoshRS", null],
+  ["Gaming & creative", "Repository Town Driving Dashboard", null, null, GH + J + "JoshMemory"],
+  ["Gaming & creative", "Campaign Copilot", null, P + "campaign-copilot", null],
+  ["Gaming & creative", "Republic of Parristan Administration", "https://republic-of-parristan-gazette.joshualparris.chatgpt.site/administration", null, null],
+  ["Gaming & creative", "Parristan Intranet", "https://parristan-intranet.joshualparris.chatgpt.site/", null, null],
+  ["Gaming & creative", "Alfie's D&D / RPG continuity / Crawler Ledger (historical)", null, null, null],
+];
+
+export type DashRow = { cat: string; name: string; url?: string; live: "up" | "locked" | "down" | "repo" | "missing" | "none"; note: string; ms?: number };
+
+async function site(url: string) {
+  const t = Date.now();
+  try {
+    const r = await fetch(url, { redirect: "follow", signal: AbortSignal.timeout(9000), headers: { "user-agent": "josh-monitor/1.0" } });
+    const ms = Date.now() - t;
+    if (r.status < 400) return { live: "up" as const, note: `up (${r.status}, ${ms} ms)`, ms };
+    if (r.status === 401 || r.status === 403) return { live: "locked" as const, note: `up but locked (${r.status})`, ms };
+    return { live: "down" as const, note: `down (HTTP ${r.status})`, ms };
+  } catch (e: any) { return { live: "down" as const, note: `unreachable (${String(e?.name ?? e).slice(0, 24)})` }; }
+}
+
+async function repo(full: string) {
+  const token = process.env.MONITOR_GH_TOKEN;
+  try {
+    const r = await fetch(`https://api.github.com/repos/${full}`, { headers: { accept: "application/vnd.github+json", ...(token ? { authorization: `Bearer ${token}` } : {}) }, signal: AbortSignal.timeout(9000) });
+    if (r.status === 404) return { live: "missing" as const, note: "repo not found or not accessible" };
+    if (!r.ok) return { live: "down" as const, note: `GitHub HTTP ${r.status}` };
+    const j: any = await r.json();
+    const days = Math.floor((Date.now() - new Date(j.pushed_at).getTime()) / 864e5);
+    const age = days < 1 ? "today" : days < 60 ? `${days} d ago` : `${Math.round(days / 30)} mo ago`;
+    return { live: "repo" as const, note: `${j.archived ? "archived, " : ""}${j.private ? "private, " : ""}last push ${age}${j.open_issues_count ? `, ${j.open_issues_count} open` : ""}`, days, archived: !!j.archived };
+  } catch { return { live: "down" as const, note: "GitHub unreachable" }; }
+}
+
+export async function probeDashboards(): Promise<{ rows: DashRow[]; summary: string }> {
+  const rows: DashRow[] = await Promise.all(E_.map(async ([cat, name, url, rp, link]) => {
+    const href = url ?? (rp ? GH + rp : link ?? undefined);
+    if (url) { const s = await site(url); const g = rp ? await repo(rp) : null; return { cat, name, url: href, live: s.live, note: s.note + (g ? "; " + g.note : ""), ms: (s as any).ms }; }
+    if (rp) { const g = await repo(rp); return { cat, name, url: href, live: g.live, note: g.note }; }
+    return { cat, name, url: href, live: "none" as const, note: link ? "link only (inside another repo)" : "no link yet (historical or local)" };
+  }));
+  const c = (f: (r: DashRow) => boolean) => rows.filter(f).length;
+  const live = c((r) => r.live === "up" || r.live === "locked" || r.live === "repo");
+  const bad = c((r) => r.live === "down" || r.live === "missing");
+  return { rows, summary: `${rows.length} dashboards · ${live} live · ${bad} down or missing · ${c((r) => r.live === "none")} no link` };
+}

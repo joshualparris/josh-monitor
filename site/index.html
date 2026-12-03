@@ -55,6 +55,12 @@ fetch(FEED+"?"+Date.now()).then(r=>r.json()).then(f=>{
   row("Blood oxygen",latest("spo2_percent")!=null?latest("spo2_percent").toFixed(1)+"%":"–","spo2_percent")+
   `<div class="sub" style="margin-top:8px;font-size:12px">Automatic from your Fitbit feed, updated ${new Date(f.published_at_utc).toLocaleString()}${ageH>6?" — feed looks stale (is the Mac sync running?)":""}. Water isn’t tracked by Fitbit.</div>`;
 }).catch(e=>document.getElementById("hl").textContent="Could not load health feed: "+e);
+
+// ---- Dashboard of dashboards (inside the encrypted panel): live check + link for every dashboard ----
+function renderDash(r){const d=r.find(x=>x.id==="dashboards");if(!d)return"";
+ const cls=x=>x.live==="down"||x.live==="missing"?"down":x.live==="none"?"unconfigured":(x.live==="repo"&&/last push \d+ mo ago/.test(x.note)&&parseInt((x.note.match(/(\d+) mo ago/)||[0,0])[1])>=6)?"warn":"ok";
+ const cats=[...new Set(d.dash.map(x=>x.cat))];
+ return "<h2>Dashboard of dashboards</h2><div class='sub' style='margin:-4px 0 10px'>"+esc(d.summary)+" · checked every 15 min</div><div class='grid'>"+cats.map(c=>"<div class='card'><div class='top'><span>"+esc(c)+"</span><span class='st'>"+d.dash.filter(x=>x.cat===c).length+"</span></div>"+d.dash.filter(x=>x.cat===c).map(x=>"<div class='row' style='gap:8px;align-items:flex-start'><span><span class='dot "+cls(x)+"'></span>"+(x.url?"<a href='"+esc(x.url)+"' target='_blank' rel='noopener'>"+esc(x.name)+"</a>":esc(x.name))+"</span><span class='sub' style='font-size:11px;text-align:right'>"+esc(x.note)+"</span></div>").join("")+"</div>").join("")+"</div>"}
 // ---- passcode-gated private panel (AES-GCM, key from passcode via PBKDF2) ----
 const b64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 async function unlock(pw,enc){const km=await crypto.subtle.importKey("raw",new TextEncoder().encode(pw),"PBKDF2",false,["deriveKey"]);
@@ -64,7 +70,7 @@ fetch("private.json?"+Date.now()).then(r=>r.json()).then(enc=>{
  const el=document.getElementById("priv");
  el.innerHTML=`<h2>Fleet, code &amp; hosting (passcode)</h2><div class="card lock"><input id="pw" type="password" placeholder="Passcode" autocomplete="current-password"> <button id="go">Unlock</button> <span class="sub" id="pm"></span></div>`;
  document.getElementById("go").onclick=async()=>{try{const r=await unlock(document.getElementById("pw").value,enc);
-  el.innerHTML=""+["Fleet","Code","Hosting","Personal"].map(g=>"<h2>"+g+"</h2><div class='grid'>"+r.filter(x=>x.group===g).map(x=>`<div class="card"><div class="top"><span>${esc(x.name)}</span><span class="st"><span class="dot ${x.status}"></span>${L[x.status]}</span></div><div class="sub">${esc(x.summary)}</div>`+x.metrics.map(m=>`<div><div class="row"><span>${esc(m.label)}</span><span>${esc(m.value)}</span></div>${m.pct!=null?`<div class="bar"><i style="width:${Math.max(0,Math.min(100,m.pct))}%"></i></div>`:""}</div>`).join("")+"</div>").join("")+"</div>").join("")}
+  el.innerHTML=""+["Fleet","Code","Hosting","Personal"].map(g=>"<h2>"+g+"</h2><div class='grid'>"+r.filter(x=>x.group===g).map(x=>`<div class="card"><div class="top"><span>${esc(x.name)}</span><span class="st"><span class="dot ${x.status}"></span>${L[x.status]}</span></div><div class="sub">${esc(x.summary)}</div>`+x.metrics.map(m=>`<div><div class="row"><span>${esc(m.label)}</span><span>${esc(m.value)}</span></div>${m.pct!=null?`<div class="bar"><i style="width:${Math.max(0,Math.min(100,m.pct))}%"></i></div>`:""}</div>`).join("")+"</div>").join("")+"</div>").join("")+renderDash(r)}
   catch{document.getElementById("pm").textContent="Wrong passcode"}}}).catch(()=>{});
 // ---- trends from history.json (hourly points kept by the snapshot job) ----
 fetch("history.json?"+Date.now()).then(r=>r.json()).then(h=>{const pts=h.points||[];if(pts.length<3)return;

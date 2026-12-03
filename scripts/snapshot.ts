@@ -2,6 +2,7 @@ import { writeFileSync } from "node:fs";
 import { webcrypto as c } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { runAll, rotated } from "./providers";
+import { probeDashboards } from "./dashboards";
 
 const all = await runAll();
 const short = (r: (typeof all)[number]) => ({ ...r, error: r.error ? r.error.slice(0, 80) : undefined });
@@ -14,6 +15,8 @@ try { auto = JSON.parse(process.env.MONITOR_AUTO_JSON || "{}").cards ?? []; } ca
 const autoIds = new Set(auto.map((c: any) => c.id));
 extra = [...auto, ...extra.filter((c: any) => !autoIds.has(c.id))];
 const priv = [...extra, ...all.filter((r) => ["Fleet", "Code", "Hosting", "Personal"].includes(r.group)).map(short)];
+const dash = await probeDashboards().catch(() => null);
+if (dash) priv.push({ id: "dashboards", group: "Dashboards", name: "Dashboard of dashboards", status: "ok", summary: dash.summary, metrics: [], ms: 0, dash: dash.rows } as any);
 const pub = all.filter((r) => !["Fleet", "Code", "Hosting", "Personal"].includes(r.group)).map(short);
 writeFileSync("site/data.json", JSON.stringify({ generatedAt: new Date().toISOString(), results: pub }, null, 1));
 
