@@ -68,6 +68,7 @@ export async function profileCards(): Promise<ProbeResult[]> {
         { label: "Fitness days tracked", value: n(d.total_fit_days) },
         { label: `Average steps ${s?.year}`, value: n(s?.avg_steps ?? 0) },
         { label: `Weight (${w?.month})`, value: `${w?.weight} kg` },
+        {label:"Monthly weight history",value:"Historical Josh.AI export",series:{label:"Weight · Josh.AI monthly",unit:"kg",kind:"monthly",points:[...new Map((Array.isArray(d.monthly_weight)?d.monthly_weight:[]).filter((x:any)=>typeof x.month==="string"&&/^\d{4}-(0[1-9]|1[0-2])$/.test(x.month)&&typeof x.weight==="number"&&x.weight>0&&x.weight<=500).map((x:any)=>[x.month,{at:Date.parse(x.month+"-01T00:00:00Z"),n:x.weight}])).values()].sort((a:any,b:any)=>a.at-b.at) as {at:number;n:number}[]}},
         { label: "Source", value: src },
       ],
     };

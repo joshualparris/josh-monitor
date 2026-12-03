@@ -7,6 +7,7 @@ import {publicIds,uniqueCards,chartNumber} from "../site/monitor-contract.mjs";
 import { DubboFeedError, fetchDubboAirQuality, mergeDubboHistory, withDubboHealth, type DubboSeries } from "./dubbo-air-quality";
 import {fitbitCards} from "../site/presentation.mjs";
 import {archiveCards} from "../site/history-nav.mjs";
+import {updateWeatherArchive} from "./weather-history.mjs";
 import {gunzipSync} from "node:zlib";
 
 const all = await runAll();
@@ -41,6 +42,7 @@ try { extra = JSON.parse(process.env.MONITOR_EXTRA_JSON || "{}").cards ?? []; } 
 // Cards computed daily from the Drive health zip take priority over hand-made ones with the same id.
 let auto: any[] = [];
 try { auto = JSON.parse(process.env.MONITOR_AUTO_JSON?.startsWith("gzip:")?gunzipSync(Buffer.from(process.env.MONITOR_AUTO_JSON.slice(5),"base64"),{maxOutputLength:4000000}).toString("utf8"):process.env.MONITOR_AUTO_JSON||"{}").cards ?? []; } catch { console.warn("MONITOR_AUTO_JSON invalid"); }
+if(process.env.MONITOR_AUTO_JSON?.startsWith("gzip:")&&auto.some((r:any)=>Array.isArray(r.historySeries)&&r.historySeries.length))console.log("Compressed measured-history import accepted.");
 const autoIds = new Set(auto.map((c: any) => c.id));
 extra = [...auto, ...extra.filter((c: any) => !autoIds.has(c.id))];
 
@@ -201,7 +203,9 @@ try {
       fire_incidents: pick("fire", "Major incidents in NSW"),
     });
   }
-  writeFileSync("site/history.json", JSON.stringify({ points: points.slice(-1500) }));
+  const weatherArchive=await updateWeatherArchive(prev.weatherArchive);
+  writeFileSync("site/history.json", JSON.stringify({ points: points.slice(-1500),weatherArchive }));
+  console.log("Public weather history: daily archive "+(weatherArchive.series["daily-mean"]?.length??0)+" days; recent hourly "+(weatherArchive.series["recent-hour-temp"]?.length??0)+" points.");
 } catch (e) { console.warn("history not updated"); }
 
 // Store public Dubbo station 9830 particulate observations only; household Inkbird data stays private.

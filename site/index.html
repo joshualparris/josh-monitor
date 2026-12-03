@@ -21,10 +21,13 @@
 })();
 </script>
 <script type="module">
-import {renderGroups,renderCard,esc,lineChart,ageLabel,statusOf,timeDetails,renderHistorical,renderCapture} from "./cards.mjs";
+import {renderGroups,renderCard,esc,lineChart,drawSeries,ageLabel,statusOf,timeDetails,renderHistorical,renderCapture,renderEstateAnalytics} from "./cards.mjs";
+import {mountAnalytics} from "./analytics.mjs";
+mountAnalytics(document,drawSeries);
 import {partitionCards,counts,states,instant,attentionModel,normalizeTimedRows,uniqueCards,finite,publicIds} from "./monitor-contract.mjs";
 import {sections,sectionOf,matchCard,cleanPrefs,defaultPrefs,sourceName,stateIcon} from "./presentation.mjs";
 import {selection,windowFor,shiftSelection,sydneyDate,sydneyHour,historicalView} from "./history-nav.mjs";
+import {weatherSeries} from "./weather-history.mjs";
 const G=["Health","Environment","AI","Voice","Maps","Edge","Personal","Fleet","Code","Hosting"];
 
 const fmt=new Intl.DateTimeFormat("en-AU",{timeZone:"Australia/Sydney",dateStyle:"medium",timeStyle:"short"});
@@ -62,10 +65,14 @@ function renderGroupScope(rows,prefix){return renderGroups(rows,groupOrder(rows)
 function renderPublic(){byId("out").innerHTML=renderGroupScope(scope().pub,"public-");}
 function renderHistory(){
  const defs=[["temp_c","Outdoor temperature","°C"],["humidity","Outdoor humidity","% RH"],["aqi","Air quality","AQI"],["burrendong_pct","Burrendong dam","%"],["windamere_pct","Windamere dam","%"],["fire_incidents","NSW major fire incidents","count"]];
- const charts=defs.map(([key,label,unit])=>({key,series:normalizeTimedRows(historyData?.points,key,unit,"sampled",label)})).filter(x=>x.series);
- historyCards=charts.map(({key,series})=>({id:"history-"+key,name:series.label+" history",group:"Environment",status:"ok",summary:"Recorded historical samples, not current values",sourceName:"Josh Monitor public hourly history",metrics:[{label:"Recorded sample series",value:series.points.filter(p=>p.n!==null).length,series}],observedAt:new Date(series.points.filter(p=>p.n!==null).at(-1).at).toISOString(),ms:0}));
+ const charts=defs.map(([key,label,unit])=>({key,label,series:normalizeTimedRows(historyData?.points,key,unit,"sampled",label+" · Monitor samples"),archive:weatherSeries(historyData?.weatherArchive,key)})).filter(x=>x.series||x.archive.length);
+ historyCards=charts.map(({key,label,series,archive})=>{
+ const all=[...(series?[series]:[]),...archive],latest=Math.max(...all.flatMap(s=>s.points.filter(p=>p.n!==null).map(p=>p.at)));
+ const display=series??archive.find(s=>s.kind==="hourly")??archive[0];
+ return {id:"history-"+key,name:label+" history",group:"Environment",status:"ok",summary:archive.length?"Historical weather-model estimates and collected samples; source labelled":"Recorded historical samples, not current values",sourceName:archive.length?"Open-Meteo ERA5 and recent weather-model estimates; Josh Monitor samples":"Josh Monitor public hourly history",sourceUrl:archive.length?"https://open-meteo.com/en/docs/historical-weather-api":undefined,historySeries:all,metrics:[{label:"Recorded sample series",value:display.points.filter(p=>p.n!==null).length,series:{...display,points:display.points.slice(-48)}}],observedAt:new Date(latest).toISOString(),ms:0};
+ });
  const pairs={temp_c:"weather",humidity:"weather",aqi:"air",burrendong_pct:"waternsw",windamere_pct:"waternsw",fire_incidents:"fire"};
- for(const c of publicCards){const source=charts.filter(x=>pairs[x.key]===c.id).map(x=>x.series);if(source.length)c.historySeries=[...(c.historySeries??[]).filter(s=>!source.some(x=>x.label===s.label)),...source];}
+ for(const c of publicCards){const source=charts.filter(x=>pairs[x.key]===c.id).flatMap(x=>[...(x.series?[x.series]:[]),...x.archive]);if(source.length)c.historySeries=[...(c.historySeries??[]).filter(s=>!source.some(x=>x.label===s.label)),...source];}
  byId("trends").innerHTML=charts.length?'<section class="monitor-group"><h2>Public history</h2><div class="grid">'+historyCards.map(c=>renderCard(c,Date.now(),"Public history")).join("")+'</div></section>':'<p class="sub">Public history: no recorded series available.</p>';
 }
 async function refresh(){
@@ -89,14 +96,14 @@ function hasDeployedLink(x){
 }
 function renderDash(r){
  const d=r.find(x=>x.id==="dashboards");if(!d)return "";
- return "<section id='estate-section'><h2 id='estate-evidence'>Dashboard of dashboards</h2><button type='button' data-estate-history>History</button><section id='estate-history' hidden></section><div id='estate-live'><div class='sub' style='margin:-4px 0 10px'>"+esc(d.summary)+" · checked every 15 min</div><div class='card' style='margin-bottom:12px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px'><label style='display:flex;gap:8px;align-items:center;cursor:pointer;font-weight:600'><input id='dash-deployed-only' type='checkbox' checked> Hide entries without a deployed link</label><span id='dash-visible-count' class='sub' role='status' aria-live='polite'></span></div><div id='dash-filter-results'></div><details class='card card-details'><summary>Source details</summary><p>Canonical JoshHub registry and deduplicated HTTP probes. Protected is not an outage. <a href='https://joshhub-backup.onrender.com/estate/dashboards'>Open canonical registry</a></p><dl class='metric-list'>"+timeDetails(d)+"</dl></details></div></section>";
+ return "<section id='estate-section'><h2 id='estate-evidence'>Dashboard of dashboards</h2><button type='button' data-estate-history>History</button><section id='estate-history' hidden></section><div id='estate-live'><div class='sub' style='margin:-4px 0 10px'>"+esc(d.summary)+" · checked every 15 min</div>"+renderEstateAnalytics(d)+"<div class='card' style='margin-bottom:12px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px'><label style='display:flex;gap:8px;align-items:center;cursor:pointer;font-weight:600'><input id='dash-deployed-only' type='checkbox' checked> Hide entries without a deployed link</label><span id='dash-visible-count' class='sub' role='status' aria-live='polite'></span></div><div id='dash-filter-results'></div><details class='card card-details'><summary>Source details</summary><p>Canonical JoshHub registry and deduplicated HTTP probes. Protected is not an outage. <a href='https://joshhub-backup.onrender.com/estate/dashboards'>Open canonical registry</a></p><dl class='metric-list'>"+timeDetails(d)+"</dl></details></div></section>";
 }
 function dashboardCards(rows){
  const cats=[...new Set(rows.map(x=>x.cat))];
  const labels={up:"Reachable",locked:"Protected",down:"Failed",missing:"Missing / inaccessible",none:"Unverified / no site",repo:"Repository only"};
  const link=(v,name)=>{try{const u=new URL(v);if(u.protocol!=="https:"||u.username||u.password)return esc(name);return '<a href="'+esc(u.href)+'" target="_blank" rel="noopener noreferrer">'+esc(name)+'</a>'}catch{return esc(name)}};
  if(!rows.length)return "<p class='sub'>No entries match this filter.</p>";
- return '<div class="grid">'+cats.map(c=>{const group=rows.filter(x=>x.cat===c);return '<details class="card dashboard-category"><summary><span>'+esc(c)+'</span><span class="st">'+group.length+' entries</span></summary>'+group.map(x=>'<div class="dashboard-entry"><strong>'+link(x.url,x.name)+'</strong> <span class="st">· '+esc(labels[x.live]??"Unknown")+'</span>'+(x.repoUrl&&x.repoUrl!==x.url?' · '+link(x.repoUrl,"code"):"")+'<p>'+esc(x.note)+'</p></div>').join("")+'</details>'}).join("")+'</div>';
+ return '<div class="grid">'+cats.map(c=>{const group=rows.filter(x=>x.cat===c);return '<details class="card dashboard-category"><summary><span>'+esc(c)+'</span><span class="st">'+group.length+' entries</span></summary>'+group.map(x=>'<div class="dashboard-entry"><strong>'+link(x.url,x.name)+'</strong> <span class="st">· '+esc(labels[x.live]??"Unknown")+'</span>'+(Number.isFinite(x.ms)&&x.ms>0&&["up","locked"].includes(x.live)?' · '+esc(x.ms)+' ms':"")+(x.repoUrl&&x.repoUrl!==x.url?' · '+link(x.repoUrl,"code"):"")+'<p>'+esc(x.note)+'</p></div>').join("")+'</details>'}).join("")+'</div>';
 }
 
 function mountDashboardFilter(r){

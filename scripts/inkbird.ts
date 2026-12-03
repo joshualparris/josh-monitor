@@ -27,10 +27,10 @@ export function parseInkbird(payload:unknown,now=Date.now()):Result {
   const hours=Array.isArray(p.hours)?p.hours:[], cutoff=now-86400000;
   const valid=hours.map(record).filter(row=>{const at=stamp(row.hour_utc);return at>=cutoff && at<=now && number(row.samples,1,1000);});
   for(const [field,label,unit,min,max] of [["temp_c","Temperature","°C",-40,100],["humidity_pct","Humidity","% RH",0,100]] as const){
-    const series=valid.map(row=>({at:stamp(row.hour_utc),m:record(row[field])})).filter(({m})=>number(m.min,min,max)&&number(m.max,min,max)&&number(m.mean,min,max)&&Number(m.min)<=Number(m.mean)&&Number(m.mean)<=Number(m.max)).sort((a,b)=>a.at-b.at);
+    const series=valid.map(row=>({at:stamp(row.hour_utc),m:record(row[field]),samples:Number(row.samples)})).filter(({m,samples})=>Number.isSafeInteger(samples)&&number(m.min,min,max)&&number(m.max,min,max)&&number(m.mean,min,max)&&Number(m.min)<=Number(m.mean)&&Number(m.mean)<=Number(m.max)).sort((a,b)=>a.at-b.at);
     if(series.length){
       metrics.push({label:label+" observed min / max (last 24 h, hourly bins)",value:fixed(Math.min(...series.map(x=>Number(x.m.min))))+" / "+fixed(Math.max(...series.map(x=>Number(x.m.max))))+" "+unit});
-      metrics.push({label:label+" hourly means (UTC)",value:series.map(x=>new Date(x.at).toISOString().slice(0,16)+" "+fixed(Number(x.m.mean))).join(" · "),series:{label:label+" · hourly average",unit,kind:"hourly",points:[...new Map(series.map(x=>[x.at,{at:x.at,n:Number(x.m.mean)}])).values()]}});
+      metrics.push({label:label+" hourly means (UTC)",value:series.map(x=>new Date(x.at).toISOString().slice(0,16)+" "+fixed(Number(x.m.mean))).join(" · "),series:{label:label+" · hourly average",unit,kind:"hourly",points:[...new Map(series.map(x=>[x.at,{at:x.at,n:Number(x.m.mean),lo:Number(x.m.min),hi:Number(x.m.max),samples:x.samples}])).values()]}});
     }
   }
   metrics.push(provenance);

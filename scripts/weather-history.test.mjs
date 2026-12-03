@@ -1,0 +1,8 @@
+import {test} from "node:test";
+import assert from "node:assert/strict";
+import {parseWeather,weatherSeries} from "../site/weather-history.mjs";
+import {updateWeatherArchive} from "./weather-history.mjs";
+import {historicalView,selection} from "../site/history-nav.mjs";
+const now=Date.parse("2026-12-03T04:00:00Z");
+test("daily calendar dates, missing and zero values, UTC hourly and no future",()=>{assert.deepEqual(parseWeather({daily:{time:["2026-12-01","2026-12-02"],temperature_2m_mean:[0,null]}},"daily","temperature_2m_mean",now).map(x=>x.n),[0,null]);assert.equal(parseWeather({hourly:{time:["2026-12-02T13:00","2026-12-03T05:00"],temperature_2m:[25,30]}},"hourly","temperature_2m",now).length,1);});
+test("archive and recent estimates are separately sourced and yesterday is selectable",async()=>{const load=async(host,p)=>p.daily?{daily:{time:["2025-12-02","2026-11-27"],temperature_2m_mean:[22,24],temperature_2m_min:[10,14],temperature_2m_max:[34,35]}}:{hourly:{time:["2026-12-01T13:00","2026-12-02T01:00"],temperature_2m:[20,25],relative_humidity_2m:[50,40]}};const a=await updateWeatherArchive(null,now,load);const ss=weatherSeries(a,"temp_c");assert.equal(ss.length,5);assert.ok(ss.some(s=>s.label.includes("recent weather-model")));assert.equal(historicalView({id:"weather",historySeries:ss},selection("day","2026-12-02")).series.some(s=>s.points.some(p=>p.n===25)),true);assert.ok(historicalView({id:"weather",historySeries:ss},selection("year","2025-01-01")).series.length>=1);const again=await updateWeatherArchive(a,now+86400000,async()=>{throw Error("offline")});assert.deepEqual(again.series,a.series);});

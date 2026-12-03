@@ -1,0 +1,30 @@
+name: Analytical chart engine prototype
+on:
+  push:
+    branches: [main, chatgpt/monitor-analytics-2026-12-03]
+    paths: ['scripts/echarts-prototype.mjs','scripts/benchmark-echarts.mjs','site/analytics.mjs','.github/workflows/echarts-prototype.yml']
+  workflow_dispatch:
+permissions: {contents: read}
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 22}
+      - name: Build and measure isolated local bundles
+        run: |
+          mkdir -p /tmp/monitor-engine
+          npm install --prefix /tmp/monitor-engine --no-audit --no-fund echarts@6.0.0 esbuild@0.25.12 playwright@1.56.1
+          cp scripts/echarts-prototype.mjs scripts/benchmark-echarts.mjs /tmp/monitor-engine/
+          /tmp/monitor-engine/node_modules/.bin/esbuild site/cards.mjs --bundle --minify --format=iife --global-name=Native --outfile=/tmp/monitor-engine/native.js
+          cd /tmp/monitor-engine
+          node_modules/.bin/esbuild echarts-prototype.mjs --bundle --minify --format=iife --global-name=Trial --outfile=prototype.js
+          node_modules/.bin/playwright install --with-deps chromium
+          node benchmark-echarts.mjs
+          cat benchmark.json >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: chart-engine-benchmark
+          path: /tmp/monitor-engine/benchmark.json
