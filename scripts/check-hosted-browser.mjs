@@ -1,0 +1,32 @@
+import {chromium} from "playwright";
+import assert from "node:assert/strict";
+const revision=process.env.GITHUB_SHA;
+assert.match(revision,/^[a-f0-9]{40}$/);
+const browser=await chromium.launch({headless:true});
+try{
+ const page=await browser.newPage({viewport:{width:1280,height:900}});
+ let errors=[],moduleRequests=0;
+ page.on("pageerror",e=>errors.push(e.message));
+ page.on("request",r=>{if(new URL(r.url()).pathname.endsWith(".mjs"))moduleRequests++;});
+ const url="https://joshualparris.github.io/josh-monitor/";
+ let loaded=false;
+ for(let i=0;i<12;i++){
+  errors=[];moduleRequests=0;
+  try{
+   const res=await page.goto(url+"?verify="+revision+"-"+i,{waitUntil:"domcontentloaded",timeout:15000});
+   if(res?.ok()&&await page.locator('meta[name="monitor-build"]').getAttribute("content",{timeout:2000})===revision){loaded=true;break;}
+  }catch{}
+  await page.waitForTimeout(4000);
+ }
+ assert.ok(loaded,"Published HTML must match this deployment revision");
+ await page.waitForFunction(()=>document.documentElement.dataset.monitorStarted==="true",{},{timeout:20000});
+ await page.locator("#section-nav button").first().waitFor();
+ await page.waitForFunction(()=>document.getElementById("refresh")&&!document.getElementById("refresh").disabled&&!document.getElementById("refresh-status").textContent.includes("Loading sources"),{},{timeout:25000});
+ assert.ok(await page.locator("#section-nav button").count()>=7);
+ assert.ok(await page.locator('[data-card-id="weather"]').count(),"Real public weather card must render");
+ assert.equal(await page.locator("#overview-content .skeleton").count(),0);
+ assert.equal(await page.getByLabel("Monitor passcode").count(),1);
+ assert.equal(moduleRequests,0,"Published page must not fetch independently cached JS modules");
+ assert.equal(errors.length,0,"Published page has JavaScript errors");
+ console.log("Hosted browser verified exact revision, real public cards, navigation, private lock and zero independent module requests.");
+}finally{await browser.close();}

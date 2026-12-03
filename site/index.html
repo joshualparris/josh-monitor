@@ -4,6 +4,22 @@
 <div class="page-heading"><div><p class="eyebrow">MONITORING WORKSPACE</p><h1 id="view-title">Overview</h1></div><div class="view-controls"><label>View <select id="mobile-section" aria-label="Section"></select></label><label>Theme <select id="theme"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label><label>Density <select id="density"><option value="comfortable">Comfortable</option><option value="compact">Compact</option></select></label></div></div><p class="sub" id="meta" role="status">Loading…</p><section class="card overview" aria-label="Monitoring overview"><div class="overview-header"><h2>Overview</h2><button id="refresh" type="button">Refresh now</button></div><p id="refresh-status" class="refresh-status sub" role="status"></p><div id="overview-content"><p class="skeleton" role="status">Loading monitoring snapshot…</p></div></section><section class="card filters" aria-label="Card filters"><div class="filter-grid"><label>Search cards<input id="search-cards" type="search" placeholder="Name, metric or source" autocomplete="off"></label><label>Status<select id="status-filter"><option value="">All states</option></select></label><label>Source<select id="source-filter"><option value="">All sources</option></select></label><label>Freshness<select id="freshness-filter"><option value="">Any age</option><option value="fresh">Current</option><option value="overdue">Overdue</option><option value="unknown">Time unknown</option></select></label></div><div class="filter-actions"><label><input type="checkbox" id="only-pinned"> Pinned only</label><label><input type="checkbox" id="show-hidden"> Show hidden</label><label><input type="checkbox" id="hide-low"> Hide healthy/disabled</label><button id="clear-filters" type="button">Clear filters</button><button id="export-preferences" type="button">Export preferences</button></div><p id="filter-count" role="status" class="sub"></p></section>
 <p class="sub" id="health-note">Fitbit readings are available after unlocking private monitoring.</p><div id="hl" hidden></div>
 <div id="trends"></div><div id="out"></div><div id="priv"></div><dialog id="detail-dialog" aria-labelledby="detail-title"><div class="dialog-head"><h2 id="detail-title">Source details</h2><button type="button" id="close-detail">Close</button></div><div id="detail-body"></div></dialog></main></div>
+<script>
+/* A module that fails before initialization must not leave an endless loading screen. */
+(function(){
+ let failed=false;
+ function startupFailed(){
+  if(failed||document.documentElement.dataset.monitorStarted==="true")return;
+  failed=true;
+  const meta=document.getElementById("meta"), content=document.getElementById("overview-content");
+  if(meta)meta.textContent="Dashboard could not start.";
+  if(content){const p=document.createElement("p");p.textContent="The dashboard code did not load correctly. Reload the page to retry.";const b=document.createElement("button");b.type="button";b.textContent="Reload dashboard";b.onclick=()=>{const u=new URL(location.href);u.searchParams.set("retry",String(Date.now()));location.replace(u.href);};content.replaceChildren(p,b);}
+  const r=document.getElementById("refresh");if(r)r.disabled=true;
+ }
+ window.addEventListener("error",startupFailed);
+ setTimeout(startupFailed,20000);
+})();
+</script>
 <script type="module">
 import {renderGroups,renderCard,esc,lineChart,ageLabel,statusOf,timeDetails} from "./cards.mjs";
 import {partitionCards,counts,states,instant,attentionModel,normalizeTimedRows,uniqueCards,finite,publicIds} from "./monitor-contract.mjs";
@@ -182,6 +198,7 @@ function initPresentation(){
 }
 
 initPresentation();mountLock();byId("refresh").onclick=refresh;
+document.documentElement.dataset.monitorStarted="true";
 refresh();
 setInterval(()=>{if(document.visibilityState==="visible"){renderOverview();applyView();if(Date.now()>=nextCheck&&!busy)refresh();}},15000);
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&Date.now()>=nextCheck&&!busy)refresh();});
