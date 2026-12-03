@@ -1,0 +1,26 @@
+name: Dashboard readability browser checks
+on:
+  push:
+    branches: [chatgpt/monitor-readability-2026-12-03]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 22}
+      - run: node --test scripts/cards.test.mjs
+      - name: Chromium interaction and responsive layout
+        run: |
+          mkdir -p /tmp/monitor-ui-test
+          npm install --prefix /tmp/monitor-ui-test --no-audit --no-fund playwright
+          /tmp/monitor-ui-test/node_modules/.bin/playwright install --with-deps chromium
+          cp scripts/check-cards-browser.mjs /tmp/monitor-ui-test/
+          python3 -m http.server 38767 --bind 127.0.0.1 --directory site >/tmp/monitor-ui-server.log 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          for i in $(seq 1 20); do curl -fsS http://127.0.0.1:38767/ >/dev/null && break; sleep 1; done
+          node /tmp/monitor-ui-test/check-cards-browser.mjs
