@@ -35,6 +35,10 @@ try{
   for (const chart of await card.locator(".analytical-chart").all()) await chart.scrollIntoViewIfNeeded();
   assert.match(await card.textContent(), pattern);
  }
+ const jobs = page.locator('[data-card-id="history-dubbo_ivi"]');
+ for (const chart of await jobs.locator(".analytical-chart").all()) await chart.scrollIntoViewIfNeeded();
+ assert.match(await jobs.textContent(), /three-month moving average/);
+ assert.match(await jobs.textContent(), /May 2010 = 100/);
  assert.equal(moduleRequests,0,"Published page must not fetch independently cached JS modules");
  assert.equal(errors.length,0,"Published page has JavaScript errors");
  console.log("Hosted browser verified exact revision, real public cards, navigation, private lock and zero independent module requests.");

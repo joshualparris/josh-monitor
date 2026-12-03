@@ -8,6 +8,7 @@ import {fitbitCards} from "../site/presentation.mjs";
 import {archiveCards, sydneyDate} from "../site/history-nav.mjs";
 import {updateWeatherArchive} from "./weather-history.mjs";
 import {mergeMonthlyVolume, monthlyVolume, updateEnvironmentArchive} from "./environment-history.mjs";
+import {updateIviArchive} from "./ivi-history.mjs";
 import {updateObservedArchive} from "./observed-history.mjs";
 import {waterMonthly} from "./providers";
 import {gunzipSync} from "node:zlib";
@@ -184,10 +185,11 @@ try {
     });
   }
   const observedSeed = JSON.parse(readFileSync(new URL("./dubbo-observations.json", import.meta.url), "utf8"));
-  const [weatherArchive,environmentArchive,observedArchive]=await Promise.all([
+  const [weatherArchive,environmentArchive,observedArchive,iviArchive]=await Promise.all([
     updateWeatherArchive(prev.weatherArchive),
     updateEnvironmentArchive(prev.environmentArchive,Date.now(),undefined,waterMonthly),
-    updateObservedArchive(prev.observedArchive, observedSeed)
+    updateObservedArchive(prev.observedArchive, observedSeed),
+    updateIviArchive(prev.iviArchive)
   ]);
   const fireArchive = JSON.parse(readFileSync(new URL("./rfs-archive.json", import.meta.url), "utf8"));
   for (const area of ["statewide", "narromine"] as const) {
@@ -219,7 +221,7 @@ try {
       monthlyVolume(environmentArchive.series[dam + "-volume"] ?? [], Date.now())
     );
   }
-  writeFileSync("site/history.json", JSON.stringify({ points: points.slice(-1500),weatherArchive,environmentArchive,observedArchive }));
+  writeFileSync("site/history.json", JSON.stringify({ points: points.slice(-1500),weatherArchive,environmentArchive,observedArchive,iviArchive }));
   console.log("Environmental archive coverage: "+Object.entries(environmentArchive.series).map(([k,v])=>k+"="+v.length).join(", "));
   console.log("Public weather history: daily archive "+(weatherArchive.series["daily-mean"]?.length??0)+" days; recent hourly "+(weatherArchive.series["recent-hour-temp"]?.length??0)+" points.");
 } catch (e) { throw new Error("Public history could not be carried forward; keeping the previous deployment", { cause: e }); }
