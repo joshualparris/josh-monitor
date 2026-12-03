@@ -1,3 +1,4 @@
 # P1 presentation implementation
 
 Baseline 4594fba8bcc23e4862bbaa8ce6de9722c4f09fde. Shared vanilla JS presentation model and renderer; responsive navigation and 12-column grid, local filters, in-memory private pins, allowlisted public preferences, theme and density, modal details with focus return, source metadata, date-aware Fitbit coverage, privacy boundary. Existing canonical JoshHub links retained. No new data source catalogue. JoshHub React styling integration remains a separate task unless shared primitives are actually adopted there. New publication pending verification.
+Concurrent appearance selector preserved via legacy preference migration and pre-paint restoration. Existing CSS consolidated in design.css. Public card links can be deep-linked; private detail links are session-local and not exported. No external browser requests permitted by CSP connect-src self. Private sources remain behind existing passcode.

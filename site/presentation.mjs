@@ -8,8 +8,7 @@ export function sectionOf(c){
  if(["Hosting","AI","Voice","Maps","Edge"].includes(c.group))return "hosting";return "personal";
 }
 export const safeLink=v=>{try{const u=new URL(v);return u.protocol==="https:"&&!u.username&&!u.password&&!u.search&&!u.hash?u.href:null;}catch{return null;}};
-export const sourceUrls={inkbird:"https://dadlan-inkbird.vercel.app/",weather:"https://open-meteo.com/",air:"https://open-meteo.com/",waternsw:"https://www.waternsw.com.au/",fire:"https://www.rfs.nsw.gov.au/",action1:"https://app.au.action1.com/",github:"https://github.com/",vercel:"https://vercel.com/",cloudflare:"https://dash.cloudflare.com/",openrouter:"https://openrouter.ai/",elevenlabs:"https://elevenlabs.io/",cartesia:"https://play.cartesia.ai/",mapillary:"https://www.mapillary.com/",healthfeed:"https://dadlan-inkbird.vercel.app/",dashboards:"https://joshhub-backup.onrender.com/estate/dashboards"};
-delete sourceUrls.healthfeed; // No misleading source link.
+export const sourceUrls={inkbird:"https://dadlan-inkbird.vercel.app/",weather:"https://open-meteo.com/",air:"https://open-meteo.com/",waternsw:"https://www.waternsw.com.au/",fire:"https://www.rfs.nsw.gov.au/",action1:"https://app.au.action1.com/",github:"https://github.com/",vercel:"https://vercel.com/",cloudflare:"https://dash.cloudflare.com/",openrouter:"https://openrouter.ai/",elevenlabs:"https://elevenlabs.io/",cartesia:"https://play.cartesia.ai/",mapillary:"https://www.mapillary.com/",dashboards:"https://joshhub-backup.onrender.com/estate/dashboards"};
 export const sourceName=c=>String(c.sourceName??c.metrics?.find(m=>/^(source|provenance)$/i.test(m.label))?.value??c.name);
 export const sourceLink=c=>safeLink(c.sourceUrl??sourceUrls[c.id]);
 export function matchCard(c,filters,now=Date.now()){
@@ -35,7 +34,7 @@ export function fitbitCards(f,now=Date.now()){
  const end=days.at(-1)?.date??today,published=instant(f?.published_at_utc),sourcePublishedAt=Number.isFinite(published)?f.published_at_utc:undefined;
  return fitbitDefs.map(([key,label,unit,convert,min,max])=>{
  const valid=v=>finite(v)&&v>=min&&v<=max,coverage=calendarCoverage(days,key,end,valid,convert),latest=days.filter(d=>valid(d[key])).at(-1),v=latest?convert(latest[key]):null;
- const state=!latest?"unavailable":!Number.isFinite(published)||now-published>21600000?"stale":"ok";
+ const state=!latest?"unavailable":!Number.isFinite(published)||now-published>21600000||dayStamp(today)-dayStamp(latest.date)>86400000*2?"stale":"ok";
  return {id:"fitbit-"+key,name:label+" · Fitbit",group:"Health",status:state==="ok"?"ok":"warn",state,summary:latest?"Latest recorded "+latest.date:"No verified reading",sourceName:"Google Health / Fitbit via DadLAN",sourcePublishedAt,collectedAt:new Date(now).toISOString(),metrics:[{label:key==="steps"&&latest?.date===today?"Steps today":"Latest recorded value",value:v===null?"Not available":String(Math.round(v*100)/100)+" "+unit,numeric:v},{label:"Measurement date",value:latest?.date??"Not reported"},{label:"Calendar coverage",value:coverage.recorded+" / "+coverage.expected+" days ("+end+" end)"},{label:"Raw recorded value",value:latest?latest[key]:"Not available"},{label:"Raw unit",value:key==="sleep_minutes"?"minutes":unit},{label:"Last 7 calendar days",value:coverage.recorded+" recorded days",series:{label:label+" · 7 calendar days",unit,kind:"daily",points:coverage.points}}],ms:0};
  });
 }

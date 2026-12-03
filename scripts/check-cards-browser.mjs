@@ -11,8 +11,8 @@ let enc={salt:b64(salt),iv:b64(iv),data:b64(await crypto.subtle.encrypt({name:"A
 const browser=await chromium.launch({headless:true});
 try{
  const page=await browser.newPage({viewport:{width:1280,height:900}});
- let publicRequests=0;const errors=[];page.on("pageerror",e=>errors.push(e.message));
- await page.route("**/*",route=>{const u=new URL(route.request().url());if(u.pathname.endsWith("/private.json"))return route.fulfill({json:enc});if(u.pathname.endsWith("/data.json")){publicRequests++;return route.fulfill({json:{generatedAt:at,results:[{id:"weather",name:"Weather",group:"Environment",status:"ok",summary:"Fixture",metrics:[{label:"Temperature",value:"21 °C"},{label:"Humidity",value:"50%"}]}]}});}if(u.pathname.endsWith("/history.json"))return route.fulfill({json:{points:[]}});if(u.hostname==="raw.githubusercontent.com")return route.fulfill({json:{days:[],published_at_utc:at}});if(u.hostname==="127.0.0.1")return route.continue();return route.abort();});
+ let publicRequests=0,externalRequests=0;const errors=[];page.on("pageerror",e=>errors.push(e.message));
+ await page.route("**/*",route=>{const u=new URL(route.request().url());if(u.pathname.endsWith("/private.json"))return route.fulfill({json:enc});if(u.pathname.endsWith("/data.json")){publicRequests++;return route.fulfill({json:{generatedAt:at,results:[{id:"weather",name:"Weather",group:"Environment",status:"ok",summary:"Fixture",metrics:[{label:"Temperature",value:"21 °C"},{label:"Humidity",value:"50%"}]}]}});}if(u.pathname.endsWith("/history.json"))return route.fulfill({json:{points:[]}});if(u.hostname==="127.0.0.1")return route.continue();externalRequests++;return route.abort();});
  await page.goto("http://127.0.0.1:38767/");
  await page.getByText("Public only · private locked",{exact:true}).waitFor();await page.waitForFunction(()=>!document.getElementById("refresh").disabled);await page.getByLabel("Monitor passcode").fill(pw);await page.getByRole("button",{name:"Unlock",exact:true}).click();
  const ink=page.locator('[data-card-id="inkbird"]');await ink.waitFor();assert.equal(await ink.locator("svg[role=img]").count(),2);
@@ -24,6 +24,6 @@ try{
  await page.getByRole("button",{name:"Refresh now"}).click();await page.waitForFunction(()=>!document.getElementById("refresh").disabled);assert.ok(publicRequests>=2);assert.equal(await ink.count(),1);
  enc={...enc,data:enc.data+"A"};await page.getByRole("button",{name:"Refresh now"}).click();await page.waitForFunction(()=>!document.getElementById("refresh").disabled);assert.equal(await ink.count(),0);assert.match(await page.locator("#refresh-status").innerText(),/unlock again/);assert.doesNotMatch(await page.locator("#overview-content").innerText(),/Unavailable connector/);
  enc={...enc,data:enc.data.slice(0,-1)};await page.getByRole("button",{name:"Refresh now"}).click();await page.waitForFunction(()=>!document.getElementById("refresh").disabled);await page.getByLabel("Monitor passcode").fill(pw);await page.getByRole("button",{name:"Unlock",exact:true}).click();await ink.waitFor();
- await page.getByRole("button",{name:"Lock readings"}).click();assert.equal(await ink.count(),0);assert.doesNotMatch(await page.locator("#overview-content").innerText(),/Unavailable connector/);assert.deepEqual(errors,[]);
+ await page.getByRole("button",{name:"Lock readings"}).click();assert.equal(await ink.count(),0);assert.doesNotMatch(await page.locator("#overview-content").innerText(),/Unavailable connector/);assert.equal(externalRequests,0);assert.deepEqual(errors,[]);
  console.log("Browser verified: private unlock/relock, two charts, disclosure, status and layout at 1280/768/390/320px.");
 }finally{await browser.close();}
