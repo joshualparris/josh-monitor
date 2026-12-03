@@ -1,7 +1,8 @@
 name: Monitor P2 quality gate
 on:
   push:
-    branches: [chatgpt/monitor-quality-2026-12-03]
+    branches: [main, chatgpt/monitor-quality-2026-12-03]
+    paths: ['site/**','scripts/check-quality-browser.mjs','scripts/quality.test.mjs','docs/quality-screenshot-baseline.json','.github/workflows/quality-gate.yml']
   pull_request:
     branches: [main]
   workflow_dispatch:
