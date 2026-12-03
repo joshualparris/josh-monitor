@@ -3,7 +3,7 @@ import type { ProbeResult, Metric } from "./providers";
 export const INKBIRD_DASHBOARD = "https://dadlan-inkbird.vercel.app/";
 export const INKBIRD_FEED = "https://raw.githubusercontent.com/Parris-Tech-Services/DadlanControlCentre/data/inkbird/latest.json";
 type Result = Omit<ProbeResult,"ms">;
-const meta = { id:"inkbird", name:"Inkbird bedroom climate", group:"Personal" as const };
+const meta = { id:"inkbird", name:"Inkbird office climate", group:"Personal" as const };
 const number = (v:unknown, min:number, max:number): v is number => typeof v==="number" && Number.isFinite(v) && v>=min && v<=max;
 const record = (v:unknown): Record<string,unknown> => v && typeof v==="object" && !Array.isArray(v) ? v as Record<string,unknown> : {};
 const stamp = (v:unknown) => typeof v==="string" && /^\d{4}-\d{2}-\d{2}T.*(?:Z|[+-]\d{2}:\d{2})$/.test(v) ? Date.parse(v) : NaN;

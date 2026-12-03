@@ -108,3 +108,8 @@ Apache ECharts — strongest candidate for Monitor interactive explorer: dataset
 ## Acceptance and next step
 
 First implement P0 with tests, then navigation/design tokens, then an ECharts prototype and typed series contract, then card-by-card domain redesign. Do not change unrelated data collectors or duplicate JoshHub registry. Document decisions and measure baseline before claiming improvement. This is the research and backlog checkpoint only.
+
+
+## Owner correction — 2026-12-03
+
+The Inkbird measures the office, not the bedroom. All card titles, overview mockups and future climate analysis must say office temperature / office humidity. Do not treat office climate as the sleeping environment or correlate it as bedroom exposure. The sensor feed itself is unchanged.
