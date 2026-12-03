@@ -43,35 +43,37 @@ JoshHub remains the canonical super app; Josh Monitor remains the monitoring pro
 
 ### P0 — reliable at-a-glance monitoring (1–12)
 
-**Implementation status (2026-12-03): 9 complete, 3 partial.** [Merged implementation](https://github.com/joshualparris/josh-monitor/commit/8304e8c3bd7b41fcfba88d2cfea1fb4c835fdef4), [passing unit and synthetic Chromium checks](https://github.com/joshualparris/josh-monitor/actions/runs/47023826842), [successful production build and Pages deployment](https://github.com/joshualparris/josh-monitor/actions/runs/47023968309). See [implementation notes](P0_MONITORING.md). Unknown source timestamps are labelled not reported; old text-only chart sources remain readable until their next successful structured import; last values are retained where available from the encrypted source, not fabricated when the source is unreachable. Production publication is verified by Actions; actual owner-passcode browser session has not been independently tested. Checkboxes indicate implemented scope with available evidence, not full accessibility or live-data certification.
+**Implementation status (2026-12-03): 11 complete, 1 partial.** [Merged implementation](https://github.com/joshualparris/josh-monitor/commit/8304e8c3bd7b41fcfba88d2cfea1fb4c835fdef4), [passing unit and synthetic Chromium checks](https://github.com/joshualparris/josh-monitor/actions/runs/47023826842), [successful production build and Pages deployment](https://github.com/joshualparris/josh-monitor/actions/runs/47023968309). See [implementation notes](P0_MONITORING.md). Unknown source timestamps are labelled not reported; old text-only chart sources remain readable until their next successful structured import; last values are retained where available from the encrypted source, not fabricated when the source is unreachable. Production publication is verified by Actions; actual owner-passcode browser session has not been independently tested. Checkboxes indicate implemented scope with available evidence, not full accessibility or live-data certification.
 
 - [x] 01. Above-fold overview: snapshot timestamp, failed checks, actionable warnings, stale/unavailable sources; distinguish public vs unlocked scope.
 - [x] 02. Global attention queue, actionable plain-language cause, source link; distinguish failed, protected, delayed, stale, unknown, disabled and healthy; never count warnings twice.
 - [x] 03. Explicit observation, collection and publication timestamps, Sydney display with UTC on detail.
 - [x] 04. Live age labels; manual refresh and visible next-refresh indicator; fetch on sensible cadence while visible; do not store passcode; re-unlock if required or retain key only in memory with explicit lock.
 - [x] 05. Replace disappearing expired connector cards with unavailable/stale state and last verified observation where securely retained.
-- [ ] 06. Fix misleading 'today' and 'live' labels; render latest recorded day, not today if old; display per-metric dates and incomplete coverage. **Partial:** recorded-date labels corrected; expected-calendar-day coverage denominators still need explicit treatment.
+- [x] 06. Fix misleading 'today' and 'live' labels; render latest recorded day, not today if old; display per-metric dates and incomplete coverage.
 - [x] 07. Replace old sparkline with timestamp-aware missing-data-aware charts; gap on missing samples; never interpolate unobserved points.
 - [x] 08. Label numeric Y axes, units and time range, use zero baseline for bars and disclose truncated line scales; comparable scales where meaningful.
-- [ ] 09. Move all card sources/technical data to a consistent details drawer; preserve raw and exact values. **Partial:** shared card details and exact chart tables implemented; source links and metadata are not yet uniform across every special card.
+- [x] 09. Move all card sources/technical data to a consistent details drawer; preserve raw and exact values.
 - [x] 10. Ensure every encrypted card group is navigable; dedupe by stable ID/scope; public and private totals must not mislead.
 - [x] 11. Validate chart values, timestamp order, ranges and denominators in a typed contract; null and zero are distinct; no string scraping as authoritative chart data.
-- [ ] 12. Privacy review of public feeds and client-rendering; never send private data to third-party chart services, never publish decrypted screenshots; keep current encryption/lock and no extra secrets. **Partial:** explicit public allowlist, local chart rendering, encryption/relock tests and error-string removal implemented; owner confirmation and full privacy review of existing public Fitbit feed remain outstanding.
+- [ ] 12. Privacy review of public feeds and client-rendering; never send private data to third-party chart services, never publish decrypted screenshots; keep current encryption/lock and no extra secrets. **Partial:** Monitor privacy review and remediation completed: private account/health readings encrypted, no direct browser Fitbit request, public history minimised, same-origin connection policy. Existing upstream DadLAN public Fitbit and Inkbird feeds and previous publications are not revoked; upstream sharing authorization remains unverified. See [privacy review](PRIVACY_REVIEW_2026-12-03.md).
 
 ### P1 — coherent navigation and design system (13–24)
 
-- [ ] 13. Sticky desktop navigation and compact mobile section selector with clear current view and skip-to-content link.
-- [ ] 14. Overview + Health & home + Personal organisation + Fleet + Code & security + Hosting + Estate; retain canonical registry links.
-- [ ] 15. Global local-only search (name/metric/provider); status/source/freshness filters and result counts; clear all filters.
-- [ ] 16. Favorites/pins, hide low-priority cards without deleting source; store only benign preference IDs.
-- [ ] 17. Compact and comfortable display density; desktop 12-column responsive grid, intentional card widths, no inaccessible masonry reorder.
-- [ ] 18. One reusable card grammar (title, scope, KPI, change, visual, context, action, details); remove repetitive summary numbers.
-- [ ] 19. Single typography/spacing/radius/border design token system; tabular figures, sensible truncation only with full accessible text.
-- [ ] 20. Calm light/dark palettes with semantic status tokens, user theme choice, no rainbow decorative charts.
-- [ ] 21. Unify Fitbit/public trends/private cards/evidence styling; reuse primitives across JoshHub without duplicating data sources.
-- [ ] 22. Standard icon set used only for meaning; accessible names and consistent action placement.
-- [ ] 23. Skeleton/loading, empty, missing, timeout and locked states; keyboard unlock with error feedback and busy indicator.
-- [ ] 24. Accessible detail panel with close/focus return and deep links; export safe preferences but not private values.
+**Implementation status (2026-12-03): 11 complete, 1 partial.** The P0 follow-up and P1 presentation changes are [merged](https://github.com/joshualparris/josh-monitor/commit/b5b7615eb622410e3ee615d398d3794fb6d41cdb), [unit and synthetic browser tested](https://github.com/joshualparris/josh-monitor/actions/runs/47025683706) and [production snapshot and Pages deployment passed](https://github.com/joshualparris/josh-monitor/actions/runs/47025791194). See [presentation implementation notes](P1_PRESENTATION.md). Private links, search and preferences remain session-local; public card deep links and safe public preferences are supported. Actual owner-passcode rendering and assistive-technology conformance are not independently certified.
+
+- [x] 13. Sticky desktop navigation and compact mobile section selector with clear current view and skip-to-content link.
+- [x] 14. Overview + Health & home + Personal organisation + Fleet + Code & security + Hosting + Estate; retain canonical registry links.
+- [x] 15. Global local-only search (name/metric/provider); status/source/freshness filters and result counts; clear all filters.
+- [x] 16. Favorites/pins, hide low-priority cards without deleting source; store only benign preference IDs.
+- [x] 17. Compact and comfortable display density; desktop 12-column responsive grid, intentional card widths, no inaccessible masonry reorder.
+- [x] 18. One reusable card grammar (title, scope, KPI, change, visual, context, action, details); remove repetitive summary numbers.
+- [x] 19. Single typography/spacing/radius/border design token system; tabular figures, sensible truncation only with full accessible text.
+- [x] 20. Calm light/dark palettes with semantic status tokens, user theme choice, no rainbow decorative charts.
+- [ ] 21. Unify Fitbit/public trends/private cards/evidence styling; reuse primitives across JoshHub without duplicating data sources. **Partial:** unified Monitor card, health, history and evidence presentation; shared code primitives have not yet been adopted by JoshHub.
+- [x] 22. Standard icon set used only for meaning; accessible names and consistent action placement.
+- [x] 23. Skeleton/loading, empty, missing, timeout and locked states; keyboard unlock with error feedback and busy indicator.
+- [x] 24. Accessible detail panel with close/focus return and deep links; export safe preferences but not private values.
 
 ### P1 — analytical graph upgrade (25–37)
 
@@ -109,7 +111,7 @@ Apache ECharts — strongest candidate for Monitor interactive explorer: dataset
 
 ## Acceptance and next step
 
-First implement P0 with tests, then navigation/design tokens, then an ECharts prototype and typed series contract, then card-by-card domain redesign. Do not change unrelated data collectors or duplicate JoshHub registry. Document decisions and measure baseline before claiming improvement. The original baseline above remains a historical research checkpoint; the P0 checklist records subsequent implementation progress. P1 and P2 remain open.
+First implement P0 with tests, then navigation/design tokens, then an ECharts prototype and typed series contract, then card-by-card domain redesign. Do not change unrelated data collectors or duplicate JoshHub registry. Document decisions and measure baseline before claiming improvement. The original baseline above remains a historical research checkpoint. P0 and navigation/design P1 now record 22 of 24 complete; the two partial items and analytical graph/P2 work remain open.
 
 
 ## Owner correction — 2026-12-03
