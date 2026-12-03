@@ -4,6 +4,9 @@
  * and returns a normalised result. Secrets never leave this module.
  */
 
+import {paginated,boundedMap} from "./github-pagination.mjs";
+import {MONITOR_REPOS} from "./dashboards";
+
 export type Status = "ok" | "warn" | "down" | "unconfigured";
 
 export interface Metric {
@@ -469,29 +472,32 @@ export function healthPipeline() {
 export function github() {
   return run({ id: "github", name: "GitHub CI & alerts", group: "Code" }, ["MONITOR_GH_TOKEN"], async () => {
     const h = { authorization: `Bearer ${process.env.MONITOR_GH_TOKEN}`, accept: "application/vnd.github+json" };
-    const repos = await getJson("https://api.github.com/user/repos?per_page=100&affiliation=owner,organization_member&sort=pushed", { headers: h });
-    if (!repos.res.ok) return bad(repos.res.status, "Repos");
-    const list: any[] = (repos.body as any).slice(0, 40).filter((r: any) => !r.archived);
-    const rows = await Promise.all(list.map(async (r) => {
-      const [run, al] = await Promise.all([
-        getJson(`https://api.github.com/repos/${r.full_name}/actions/runs?per_page=1&branch=${r.default_branch}&status=completed`, { headers: h }).catch(() => null),
-        getJson(`https://api.github.com/repos/${r.full_name}/dependabot/alerts?state=open&per_page=100`, { headers: h }).catch(() => null),
+    const repoNames=await MONITOR_REPOS();
+    const canonical=new Set(repoNames.map(x=>x.toLowerCase()));
+    const repos=await paginated(url=>getJson(url,{headers:h}),"https://api.github.com/user/repos?per_page=100&affiliation=owner,organization_member,collaborator&sort=pushed");
+    const visible=new Map(repos.items.filter(r=>typeof r.full_name==="string"&&canonical.has(r.full_name.toLowerCase())).map(r=>[r.full_name.toLowerCase(),r]));
+    const list=[...visible.values()].filter(r=>!r.archived);
+    const missing=canonical.size-visible.size;
+    const rows=await boundedMap(list,6,async r=>{
+      const [run,al]=await Promise.all([
+        getJson(`https://api.github.com/repos/${r.full_name}/actions/runs?per_page=1&branch=${encodeURIComponent(r.default_branch)}&status=completed`,{headers:h}).catch(()=>null),
+        paginated(url=>getJson(url,{headers:h}),`https://api.github.com/repos/${r.full_name}/dependabot/alerts?state=open&per_page=100`)
       ]);
-      const last = run?.body?.workflow_runs?.[0];
-      const alerts: any[] = al?.res.ok&&Array.isArray(al.body) ? [...al.body] : [];
-      let more=Boolean(al?.res.headers.get("link")?.includes('rel="next"')),page=1,complete=al?.res.ok===true&&Array.isArray(al.body);
-      while(more&&page<3){page++;const next=await getJson(`https://api.github.com/repos/${r.full_name}/dependabot/alerts?state=open&per_page=100&page=${page}`,{headers:h}).catch(()=>null);if(!next?.res.ok||!Array.isArray(next.body)){complete=false;break;}alerts.push(...next.body);more=Boolean(next.res.headers.get("link")?.includes('rel="next"'));}
+      const last=run?.body?.workflow_runs?.[0];
+      const alerts=[...new Map(al.items.filter(a=>Number.isSafeInteger(a.number)).map(a=>[a.number,a])).values()];
+      const complete=al.complete,more=!al.complete;
       const issues=alerts.filter(a=>Number.isSafeInteger(a.number)&&a.number>0&&["critical","high","medium","low"].includes(a.security_advisory?.severity)&&Number.isFinite(Date.parse(a.created_at))).map(a=>({repo:r.full_name as string,number:a.number,severity:a.security_advisory.severity,packageName:String(a.dependency?.package?.name??"Not reported").slice(0,120),createdAt:a.created_at,url:`https://github.com/${r.full_name}/security/dependabot/${a.number}`}));
-      return { name:r.full_name as string, failing:last?.conclusion==="failure"&&Date.now()-new Date(last.created_at).getTime()<14*864e5, alertCoverage:al?.res.ok===true&&Array.isArray(al.body), ciCoverage:run?.res.ok===true&&Array.isArray(run.body?.workflow_runs), truncated:!complete||more,issues, crit:alerts.filter(a=>a.security_advisory?.severity==="critical").length,high:alerts.filter(a=>a.security_advisory?.severity==="high").length,medium:alerts.filter(a=>a.security_advisory?.severity==="medium").length,low:alerts.filter(a=>a.security_advisory?.severity==="low").length };
-    }));
+      return { name:r.full_name as string, failing:last?.conclusion==="failure"&&Date.now()-new Date(last.created_at).getTime()<14*864e5, alertCoverage:al.pages>0, ciCoverage:run?.res.ok===true&&Array.isArray(run.body?.workflow_runs), truncated:!complete||more,issues, crit:alerts.filter(a=>a.security_advisory?.severity==="critical").length,high:alerts.filter(a=>a.security_advisory?.severity==="high").length,medium:alerts.filter(a=>a.security_advisory?.severity==="medium").length,low:alerts.filter(a=>a.security_advisory?.severity==="low").length };
+    });
     const failing = rows.filter((r) => r.failing);
-    const crit=rows.reduce((n,r)=>n+r.crit,0),high=rows.reduce((n,r)=>n+r.high,0),covered=rows.filter(r=>r.alertCoverage).length,ciCovered=rows.filter(r=>r.ciCoverage).length,partial=covered<rows.length||ciCovered<rows.length||rows.some(r=>r.truncated);
+    const crit=rows.reduce((n,r)=>n+r.crit,0),high=rows.reduce((n,r)=>n+r.high,0),covered=rows.filter(r=>r.alertCoverage).length,ciCovered=rows.filter(r=>r.ciCoverage).length,partial=!repos.complete||missing>0||covered<rows.length||ciCovered<rows.length||rows.some(r=>r.truncated);
     return {
       status: (failing.length || crit || partial ? "warn" : "ok") as Status,
-      summary: `${failing.length} observed failing CI · ${covered?crit+" critical / "+high+" high alerts":"alerts unavailable"} · ${covered}/${rows.length} checked repos returned alerts${partial?" (partial scope)":""} · limited to 40 most recently pushed repositories`,
+      summary: `${failing.length} observed failing CI · ${covered?crit+" critical / "+high+" high alerts":"alerts unavailable"} · ${covered}/${rows.length} checked repos returned alerts${partial?" (partial scope)":""} · ${canonical.size} canonical repositories · ${missing} not returned by token`,
       securityIssues:rows.flatMap(r=>r.issues).sort((a,b)=>["critical","high","medium","low"].indexOf(a.severity)-["critical","high","medium","low"].indexOf(b.severity)).slice(0,1000),
       metrics: [
         { label: "Repos checked", value: rows.length },
+        {label:"Canonical repos",value:canonical.size},{label:"Canonical repos not returned",value:missing},{label:"Archived repos (excluded)",value:visible.size-list.length},{label:"Repository pagination complete",value:repos.complete?"Yes":"No"},{label:"Repos with complete alert pagination",value:rows.filter(r=>!r.truncated).length},{label:"Individual alert records omitted by display cap",value:Math.max(0,rows.flatMap(r=>r.issues).length-1000)},
         { label: "Open issues & pull requests (checked repos)", value: list.reduce((n,r)=>n+(Number.isFinite(r.open_issues_count)?r.open_issues_count:0),0) },
         { label: "Checked repos pushed in last 7 days", value: list.filter(r=>Number.isFinite(Date.parse(r.pushed_at))&&Date.now()-Date.parse(r.pushed_at)<=7*864e5).length },
         { label: "Checked private repos", value: list.filter(r=>r.private===true).length },

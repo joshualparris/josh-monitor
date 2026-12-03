@@ -1,0 +1,6 @@
+import {test} from "node:test";import assert from "node:assert/strict";import {paginated,nextPage,boundedMap} from "./github-pagination.mjs";
+const a="https://api.github.com/repos/o/r/dependabot/alerts?state=open",b=a+"&after=cursor";
+const response=(body,link="",status=200)=>({body,res:{ok:status===200,status,headers:new Headers({link})}});
+test("follows real cursor, no invented page number",async()=>{const p=await paginated(async u=>u===a?response([1],'<'+b+'>; rel="next"'):response([2]),a);assert.deepEqual(p.items,[1,2]);assert.equal(p.complete,true);});
+test("partial and unsafe pagination never complete",async()=>{const p=await paginated(async u=>u===a?response([1],'<'+b+'>; rel="next"'):response([], "",403),a);assert.equal(p.complete,false);assert.equal(p.pages,1);assert.throws(()=>nextPage('<https://example.com/>; rel="next"',a));assert.throws(()=>nextPage('<https://api.github.com/user/repos>; rel="next"',a));});
+test("bounded concurrency retains order",async()=>{let active=0,peak=0;const values=await boundedMap([1,2,3,4,5],2,async v=>{active++;peak=Math.max(active,peak);await Promise.resolve();active--;return v*2;});assert.deepEqual(values,[2,4,6,8,10]);assert.equal(peak,2);});

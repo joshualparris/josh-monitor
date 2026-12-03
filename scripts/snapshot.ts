@@ -157,6 +157,7 @@ console.log("Local system source IDs: "+(localCards.map(x=>x.id).join(", ")||"no
 
 const connectedCards = await connectedAccountCards();
 priv.push(...connectedCards);
+priv.push({id:"connector-coverage",name:"Connected source coverage",group:"Personal",status:connectedCards.every(c=>c.state==="ok")?"ok":"warn",summary:"Aggregate source freshness · not proof of historical completeness",metrics:[{label:"Configured aggregate sources",value:connectedCards.length},{label:"Fresh sources",value:connectedCards.filter(c=>c.state==="ok").length},{label:"Delayed sources",value:connectedCards.filter(c=>c.state==="delayed").length},{label:"Stale sources",value:connectedCards.filter(c=>c.state==="stale").length},{label:"Unavailable sources",value:connectedCards.filter(c=>c.state==="unavailable").length},...connectedCards.map(c=>({label:c.name,value:c.state+" · "+(c.observedAt??"no verified observation")}))],ms:0,collectedAt:new Date().toISOString()} as any);
 const workflowCards = await systemWorkflowCards();
 priv.push(...workflowCards);
 console.log("System workflow source IDs: "+(workflowCards.map(r=>r.id).join(", ")||"none"));
