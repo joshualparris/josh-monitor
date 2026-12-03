@@ -500,7 +500,7 @@ export function strava() {
 export const rotated: Record<string, string> = {};
 
 export function withings() {
-  return run({ id: "withings", name: "Withings (body)", group: "Personal" }, ["WITHINGS_CLIENT_ID", "WITHINGS_CLIENT_SECRET", "WITHINGS_REFRESH_TOKEN"], async () => {
+  return run({ id: "withings", name: "Withings sleep mat", group: "Personal" }, ["WITHINGS_CLIENT_ID", "WITHINGS_CLIENT_SECRET", "WITHINGS_REFRESH_TOKEN"], async () => {
     const tok = await getJson("https://wbsapi.withings.net/v2/oauth2", {
       method: "POST",
       headers: { "content-type": "application/x-www-form-urlencoded" },
@@ -510,16 +510,34 @@ export function withings() {
     const nextRefresh = tok.body?.body?.refresh_token;
     if (nextRefresh && nextRefresh !== process.env.WITHINGS_REFRESH_TOKEN) rotated.WITHINGS_REFRESH_TOKEN = nextRefresh;
     if (!access) return bad(tok.res.status, `Token (status ${tok.body?.status})`);
-    const { res, body } = await getJson("https://wbsapi.withings.net/measure", {
+    const ymd = (d: Date) => d.toISOString().slice(0, 10);
+    const { res, body } = await getJson("https://wbsapi.withings.net/v2/sleep", {
       method: "POST",
       headers: { authorization: `Bearer ${access}`, "content-type": "application/x-www-form-urlencoded" },
-      body: new URLSearchParams({ action: "getmeas", meastypes: "1,9,10,11", category: "1", lastupdate: String(Math.floor(Date.now() / 1000) - 30 * 86400) }),
+      body: new URLSearchParams({ action: "getsummary", startdateymd: ymd(new Date(Date.now() - 14 * 864e5)), enddateymd: ymd(new Date()), data_fields: "total_sleep_time,sleep_score,hr_average,hr_min,rr_average,breathing_disturbances_intensity,durationtosleep,wakeupcount" }),
     });
-    if (!res.ok || body.status !== 0) return bad(res.status, `Measures (status ${body.status})`);
-    const latest: Record<number, number> = {};
-    for (const g of [...(body.body?.measuregrps ?? [])].sort((a: any, b: any) => a.date - b.date)) for (const m of g.measures) latest[m.type] = m.value * 10 ** m.unit;
-    const fmt = (v?: number, u = "") => (v == null ? "no reading" : `${v.toFixed(1)}${u}`);
-    return { status: "ok" as Status, summary: latest[1] != null ? `${latest[1].toFixed(1)} kg` : "No recent weight", metrics: [{ label: "Weight", value: fmt(latest[1], " kg") }, { label: "Blood pressure", value: latest[10] != null ? `${Math.round(latest[10])}/${Math.round(latest[9])}` : "no reading" }, { label: "Pulse", value: fmt(latest[11], " bpm") }] };
+    if (!res.ok || body.status !== 0) return bad(res.status, `Sleep (status ${body.status}${body.status === 403 || body.status === 401 ? ", scope?" : ""})`);
+    const series: any[] = [...(body.body?.series ?? [])].sort((x: any, y: any) => (x.date < y.date ? -1 : 1));
+    if (!series.length) return { status: "warn" as Status, summary: "Mat has not synced in 14 days", metrics: [{ label: "Last night", value: "no data" }] };
+    const last = series[series.length - 1];
+    const d = last.data ?? {};
+    const hm = (sec?: number) => (sec == null ? "n/a" : `${Math.floor(sec / 3600)}h ${String(Math.round((sec % 3600) / 60)).padStart(2, "0")}m`);
+    const avg = (f: string) => { const v = series.map((x) => x.data?.[f]).filter((n) => typeof n === "number"); return v.length ? v.reduce((p, n) => p + n, 0) / v.length : undefined; };
+    const stale = Date.now() - new Date(last.date + "T12:00:00Z").getTime() > 3 * 864e5;
+    return {
+      status: (stale ? "warn" : "ok") as Status,
+      summary: `Mat: ${hm(d.total_sleep_time)} on ${last.date}${stale ? " (not synced recently)" : ""}`,
+      metrics: [
+        { label: `Last night (${last.date})`, value: hm(d.total_sleep_time) },
+        { label: "Sleep score", value: d.sleep_score ?? "n/a" },
+        { label: "Heart rate avg / min", value: d.hr_average != null ? `${Math.round(d.hr_average)} / ${Math.round(d.hr_min)} bpm` : "n/a" },
+        { label: "Breathing rate", value: d.rr_average != null ? `${d.rr_average.toFixed(1)} /min` : "n/a" },
+        { label: "Breathing disturbances", value: d.breathing_disturbances_intensity ?? "n/a" },
+        { label: "Time to fall asleep", value: d.durationtosleep != null ? `${Math.round(d.durationtosleep / 60)} min` : "n/a" },
+        { label: "14-night avg sleep", value: hm(avg("total_sleep_time")) },
+        { label: "Nights in last 14 days", value: series.length },
+      ],
+    };
   });
 }
 
