@@ -50,7 +50,12 @@ async function connectedAccountCards(): Promise<any[]> {
 }
 
 const priv = [...extra, ...all.filter((r) => ["Fleet", "Code", "Hosting", "Personal"].includes(r.group)).map(short)];
-priv.push(...await connectedAccountCards());
+const connectedCards = await connectedAccountCards();
+priv.push(...connectedCards);
+// Include successful provider counters in the encrypted JoshHub view too.
+// Josh Monitor continues displaying these existing public-service counters in their original groups.
+priv.push(...all.filter(r=>["cloudflare","elevenlabs"].includes(r.id) && (r.status==="ok"||r.status==="warn") && r.metrics.length>0).map(short));
+console.log("Private connector source IDs: "+(connectedCards.map(r=>r.id).join(", ")||"none (missing or expired)"));
 const dash = await probeDashboards().catch(e => {console.warn("Canonical dashboard probes unavailable: "+String(e?.message??"unknown").slice(0,100));return null;});
 priv.push({id:"dashboards",group:"Dashboards",name:"Canonical estate monitoring",status:dash?"ok":"warn",summary:dash?.summary??"Canonical registry unavailable; no current results.",metrics:[],ms:0,generatedAt:dash?.generatedAt??new Date().toISOString(),dash:dash?.rows??[]} as any);
 if(dash)console.log(dash.summary);
