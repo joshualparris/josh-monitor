@@ -91,6 +91,15 @@ export function action1() {
     const seenMs = (e: any) => { const m = String(e.last_seen ?? "").match(/(\d{4})-(\d\d)-(\d\d)_(\d\d)-(\d\d)-(\d\d)/); return m ? Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]) : 0; };
     const stale7 = items.filter((e) => Date.now() - seenMs(e) > 7 * 864e5).length;
     const onlineNames = items.filter((e) => String(e.status ?? "").toLowerCase() === "connected").map((e) => e.name).join(", ");
+    const endpointMetrics: Metric[] = items.slice(0, 50).filter(e=>typeof e.name==="string" && e.name.length>0).map(e=>{
+      const lastSeen=seenMs(e);
+      const state=String(e.status??"unknown").slice(0,40);
+      const parts=[state];
+      if(lastSeen>0)parts.push("last seen "+new Date(lastSeen).toISOString());
+      if(String(e.reboot_required??"").toLowerCase()==="yes")parts.push("reboot required");
+      if(typeof e.update_status==="string"&&e.update_status.trim())parts.push("updates: "+e.update_status.slice(0,80));
+      return {label:e.name.slice(0,150),value:parts.join(" · ")};
+    });
     const vulns: any[] = vuln?.res.ok ? vuln.body?.items ?? [] : [];
     const critical = vulns.filter((v) => Number(v.cvss_score) >= 9).length;
     const kev = vulns.filter((v) => String(v.cisa_kev).toLowerCase() === "yes").length;
@@ -106,6 +115,7 @@ export function action1() {
       const n = Number(vuln.body?.total_items ?? vulns.length);
       metrics.push({ label: "Known CVEs", value: n }, { label: "Critical (CVSS 9+)", value: critical }, { label: "CISA KEV", value: kev });
     }
+    if(eps.res.ok)metrics.push(...endpointMetrics);
     const status: Status = !eps.res.ok ? "down" : critical > 0 || kev > 0 || needsUpdates > 0 ? "warn" : "ok";
     return { status, summary: `${orgs.body.items[0].name}: ${online}/${total} endpoints online`, metrics };
   });
@@ -345,7 +355,14 @@ export function cloudflare() {
       getJson("https://api.cloudflare.com/client/v4/accounts?per_page=5", { headers }).catch(() => null),
     ]);
     const metrics: Metric[] = [{ label: "Token", value: v.body.result?.status }];
-    if (zones?.res.ok) metrics.push({ label: "Zones", value: zones.body.result?.length ?? 0 });
+    if (zones?.res.ok && Array.isArray(zones.body.result)) {
+      const list=zones.body.result;
+      metrics.push({label:"Zones",value:list.length});
+      if(list.some((z:any)=>typeof z.status==="string")){
+        metrics.push({label:"Active zones",value:list.filter((z:any)=>z.status==="active").length});
+        metrics.push({label:"Other zone states",value:list.filter((z:any)=>typeof z.status==="string"&&z.status!=="active").length});
+      }
+    }
     if (accounts?.res.ok) metrics.push({ label: "Accounts", value: accounts.body.result?.length ?? 0 });
     return { status: v.body.result?.status === "active" ? "ok" : "warn", summary: "Token active", metrics };
   });
@@ -443,6 +460,9 @@ export function github() {
       summary: `${failing.length} repos with failing CI · ${crit} critical / ${high} high alerts`,
       metrics: [
         { label: "Repos checked", value: rows.length },
+        { label: "Open issues & pull requests (checked repos)", value: list.reduce((n,r)=>n+(Number.isFinite(r.open_issues_count)?r.open_issues_count:0),0) },
+        { label: "Checked repos pushed in last 7 days", value: list.filter(r=>Number.isFinite(Date.parse(r.pushed_at))&&Date.now()-Date.parse(r.pushed_at)<=7*864e5).length },
+        { label: "Checked private repos", value: list.filter(r=>r.private===true).length },
         { label: "Failing CI (default branch)", value: failing.length ? failing.slice(0, 6).map((r) => r.name.split("/")[1]).join(", ") : "none" },
         { label: "Critical Dependabot alerts", value: crit },
         { label: "High Dependabot alerts", value: high },
@@ -471,7 +491,9 @@ export function vercel() {
         { label: "Live (READY)", value: prod.filter((p) => p.state === "READY").length },
         { label: "Failed / cancelled", value: failing.length ? failing.slice(0, 6).map((p) => p.name).join(", ") : "none" },
         { label: "Blocked / queued", value: blocked.length ? blocked.slice(0, 6).map((p) => p.name).join(", ") : "none" },
-        { label: "Paused", value: prod.filter((p) => p.paused).length },
+        { label: "Paused (all returned projects)", value: (body.projects??[]).filter((p:any)=>p.paused===true).length },
+        { label: "Production state unknown (monitored projects)", value: prod.filter(p=>!p.state).length },
+        { label: "Returned projects before exclusions", value: (body.projects??[]).length },
       ],
     };
   });
@@ -686,6 +708,8 @@ export function nightActivity() {
         { label: "Pushes after 10pm (14 d)", value: `${pct}%`, pct },
         { label: "Latest push each evening", value: lastNights.join(" · ") || "no data" },
         { label: "Pushes analysed", value: recent.length },
+        { label: "Distinct days with pushes (14 d)", value: new Set(recent.map(r=>r.day)).size },
+        { label: "Distinct clock hours with pushes (not hours worked)", value: new Set(recent.map(r=>r.day+":"+r.hour)).size },
       ],
     };
   });
