@@ -14,7 +14,43 @@ let auto: any[] = [];
 try { auto = JSON.parse(process.env.MONITOR_AUTO_JSON || "{}").cards ?? []; } catch { console.warn("MONITOR_AUTO_JSON invalid"); }
 const autoIds = new Set(auto.map((c: any) => c.id));
 extra = [...auto, ...extra.filter((c: any) => !autoIds.has(c.id))];
+
+// Owner-only aggregate connector readings, refreshed separately via connected accounts.
+// Dedicated private branch is not deployed; only the existing AES-GCM snapshot contains these cards.
+// Never include message contents, calendar titles, account identifiers, or credentials.
+async function connectedAccountCards(): Promise<any[]> {
+  const token = process.env.MONITOR_GH_TOKEN;
+  if (!token) return [];
+  try {
+    const res = await fetch("https://api.github.com/repos/Parris-Tech-Services/JoshHub/contents/monitor-data/connector-metrics.json?ref=monitor-connector-data", {
+      headers: { authorization: "Bearer " + token, accept: "application/vnd.github.raw+json" },
+      redirect: "error", signal: AbortSignal.timeout(12000)
+    });
+    if (!res.ok) return [];
+    const body = await res.text();
+    if (body.length > 20000) return [];
+    const data = JSON.parse(body);
+    if (data.schemaVersion !== 1 || !data.sources || typeof data.sources !== "object") return [];
+    const cards: any[] = [];
+    const add = (id: string, name: string, group: string, keys: [string,string][]) => {
+      const s = data.sources[id];
+      if (!s || typeof s.observedAt !== "string") return;
+      const age = Date.now() - Date.parse(s.observedAt);
+      if (!Number.isFinite(age) || age < -300000 || age > 3 * 3600000) return;
+      const metrics = keys.flatMap(([key,label]) => typeof s[key] === "number" && Number.isFinite(s[key]) && s[key] >= 0 ? [{label,value:s[key]}] : []);
+      if (!metrics.length) return;
+      cards.push({id:"connector-"+id,name,group,status:age > 90*60000?"warn":"ok",summary:age>90*60000?"Last successful reading (refresh delayed)":"Verified connected-account reading",metrics:[...metrics,{label:"Observed",value:s.observedAt},{label:"Source",value:"Connected account · hourly aggregate"}],ms:0,generatedAt:s.observedAt});
+    };
+    add("calendar","Google Calendar (personal)","Personal",[["calendarCount","Accessible calendars"],["ownedCount","Owned calendars"],["primaryEventsNext7Days","Primary calendar events · next 7 days"],["timedBusyHoursNext7Days","Scheduled hours · next 7 days (includes sleep)"]]);
+    add("gmail","Gmail (primary personal)","Personal",[["inboxMessages","Inbox messages"],["inboxUnread","Unread inbox"],["allUnread","Unread across mailbox"]]);
+    add("supabase","Supabase database estate","Hosting",[["projects","Projects"],["activeHealthy","Active healthy"],["inactive","Inactive"]]);
+    add("railway","Railway project inventory","Hosting",[["projects","Accessible projects"]]);
+    return cards;
+  } catch { console.warn("Connected account aggregate feed unavailable"); return []; }
+}
+
 const priv = [...extra, ...all.filter((r) => ["Fleet", "Code", "Hosting", "Personal"].includes(r.group)).map(short)];
+priv.push(...await connectedAccountCards());
 const dash = await probeDashboards().catch(e => {console.warn("Canonical dashboard probes unavailable: "+String(e?.message??"unknown").slice(0,100));return null;});
 priv.push({id:"dashboards",group:"Dashboards",name:"Canonical estate monitoring",status:dash?"ok":"warn",summary:dash?.summary??"Canonical registry unavailable; no current results.",metrics:[],ms:0,generatedAt:dash?.generatedAt??new Date().toISOString(),dash:dash?.rows??[]} as any);
 if(dash)console.log(dash.summary);
