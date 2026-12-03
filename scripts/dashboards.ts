@@ -75,6 +75,9 @@ const E_: E[] = [
   ["Gaming & creative", "Alfie's D&D / RPG continuity / Crawler Ledger (historical)", null, null, null],
 ];
 
+// Private repos whose "homepage" setting points at a Pages address that does not exist (Pages needs a paid plan for private repos).
+const NO_SITE = new Set([P + "JoshHub-Local", P + "Parris-Life-Dashboard", J + "realms-atlas", J + "Sleepy"]);
+
 export type DashRow = { cat: string; name: string; url?: string; repoUrl?: string; live: "up" | "locked" | "down" | "repo" | "missing" | "none"; note: string; ms?: number };
 
 async function site(url: string) {
@@ -107,12 +110,12 @@ export async function probeDashboards(): Promise<{ rows: DashRow[]; summary: str
     const g: any = rp ? await repo(rp) : null;
     const repoUrl = rp ? GH + rp : undefined;
     // The live site: explicit URL, else the repo's homepage, else its GitHub Pages address.
-    const siteUrl = url ?? g?.home ?? g?.pages ?? null;
+    const siteUrl = url ?? (rp && NO_SITE.has(rp) ? null : g?.home ?? g?.pages) ?? null;
     if (siteUrl) {
       const st = await site(siteUrl);
       return { cat, name, url: siteUrl, repoUrl, live: st.live, note: st.note + (g ? "; " + g.note : ""), ms: (st as any).ms };
     }
-    if (g) return { cat, name, url: repoUrl, repoUrl, live: g.live, note: g.live === "repo" ? "no live site found, repo only; " + g.note : g.note };
+    if (g) return { cat, name, url: repoUrl, repoUrl, live: g.live, note: g.live === "repo" ? (NO_SITE.has(rp!) ? "private repo, no live site yet; " : "no live site found, repo only; ") + g.note : g.note };
     return { cat, name, url: link ?? undefined, live: "none" as const, note: link ? "link only (inside another repo)" : "no link yet (historical or local)" };
   }));
   const c = (f: (r: DashRow) => boolean) => rows.filter(f).length;
