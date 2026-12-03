@@ -205,6 +205,14 @@ export function waterNsw() {
   });
 }
 
+// Reuse the existing read-only WaterNSW token, never log credentials or URLs with secrets.
+export async function waterMonthly(station:string,from:string,to:string){
+ if(!wnswToken||!process.env.WATERNSW_API_KEY)return null;
+ const u=new URL("https://api.onegov.nsw.gov.au/waternsw-waterinsights/v1/dams/"+station+"/resources");
+ u.searchParams.set("from",from);u.searchParams.set("to",to);
+ const r=await getJson(u.href,{headers:{authorization:"Bearer "+wnswToken.value,apikey:process.env.WATERNSW_API_KEY,accept:"application/json"}});
+ return r.res.ok?r.body:null;
+}
 /* ---------------- AI ---------------- */
 
 export function openRouter() {
@@ -387,7 +395,8 @@ export function bushfire() {
       getJson("https://www.rfs.nsw.gov.au/feeds/majorIncidents.json"),
       fetch("https://www.rfs.nsw.gov.au/feeds/fdrToban.xml", { cache: "no-store", signal: AbortSignal.timeout(TIMEOUT_MS) }).then((r) => r.text()),
     ]);
-    const feats: any[] = inc.body?.features ?? [];
+    if(!inc.res.ok||!Array.isArray(inc.body?.features))return bad(inc.res.status,"RFS incident feed");
+    const feats: any[] = inc.body.features;
     const hav = (la: number, lo: number) => { const r = Math.PI / 180, dLa = (la - NARROMINE.lat) * r, dLo = (lo - NARROMINE.lng) * r; const a = Math.sin(dLa / 2) ** 2 + Math.cos(NARROMINE.lat * r) * Math.cos(la * r) * Math.sin(dLo / 2) ** 2; return 12742 * Math.asin(Math.sqrt(a)); };
     const pts = (g: any): [number, number] | null => { const c = g?.type === "Point" ? g.coordinates : g?.geometries?.find((x: any) => x.type === "Point")?.coordinates; return c ? [c[1], c[0]] : null; };
     const dists = feats.map((f) => { const p = pts(f.geometry); return p ? hav(p[0], p[1]) : Infinity; });

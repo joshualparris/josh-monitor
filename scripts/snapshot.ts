@@ -8,6 +8,8 @@ import { DubboFeedError, fetchDubboAirQuality, mergeDubboHistory, withDubboHealt
 import {fitbitCards} from "../site/presentation.mjs";
 import {archiveCards} from "../site/history-nav.mjs";
 import {updateWeatherArchive} from "./weather-history.mjs";
+import {updateEnvironmentArchive} from "./environment-history.mjs";
+import {waterMonthly} from "./providers";
 import {gunzipSync} from "node:zlib";
 
 const all = await runAll();
@@ -203,8 +205,9 @@ try {
       fire_incidents: pick("fire", "Major incidents in NSW"),
     });
   }
-  const weatherArchive=await updateWeatherArchive(prev.weatherArchive);
-  writeFileSync("site/history.json", JSON.stringify({ points: points.slice(-1500),weatherArchive }));
+  const [weatherArchive,environmentArchive]=await Promise.all([updateWeatherArchive(prev.weatherArchive),updateEnvironmentArchive(prev.environmentArchive,Date.now(),undefined,waterMonthly)]);
+  writeFileSync("site/history.json", JSON.stringify({ points: points.slice(-1500),weatherArchive,environmentArchive }));
+  console.log("Environmental archive coverage: "+Object.entries(environmentArchive.series).map(([k,v])=>k+"="+v.length).join(", "));
   console.log("Public weather history: daily archive "+(weatherArchive.series["daily-mean"]?.length??0)+" days; recent hourly "+(weatherArchive.series["recent-hour-temp"]?.length??0)+" points.");
 } catch (e) { console.warn("history not updated"); }
 

@@ -1,6 +1,7 @@
 import {validateSeries,validatePartition,cardState,states,instant} from "./monitor-contract.mjs";
 import {sourceName,sourceLink,stateIcon} from "./presentation.mjs";
 import {historicalView,nativeSeries} from "./history-nav.mjs";
+import {noteForCard} from "./environment-history.mjs";
 import {wrapSeries,snapshotAnalytics,dailyClimate,sleepDistribution,estateLatency,formatAt} from "./analytics.mjs";
 // One read-only presentation layer for public and decrypted private cards.
 export const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -20,7 +21,7 @@ export function parseSeries(m){return validateSeries(m?.series);}
 export function lineChart(s){return wrapSeries(s,drawSeries);}
 export function drawSeries(s){
  if(!validateSeries(s))return "";
- const p=s.points,valid=p.filter(x=>x.n!==null),lo=Math.min(...valid.map(x=>finite(x.lo)?x.lo:x.n)),hi=Math.max(...valid.map(x=>finite(x.hi)?x.hi:x.n)),pad=Math.max((hi-lo)*.12,s.unit.startsWith("%")?1:.2),min=(s.unit==="steps"||s.unit==="h (scheduled)"||(s.unit==="h"&&s.kind==="daily")?0:["count","%","% RH","h","ms","kg","AQI"].includes(s.unit)?Math.max(0,lo-pad):lo-pad),max=(["%","% RH"].includes(s.unit)?Math.min(100,hi+pad):hi+pad);
+ const p=s.points,valid=p.filter(x=>x.n!==null),lo=Math.min(...valid.map(x=>finite(x.lo)?x.lo:x.n)),hi=Math.max(...valid.map(x=>finite(x.hi)?x.hi:x.n)),pad=Math.max((hi-lo)*.12,s.unit.startsWith("%")?1:.2),min=(s.unit==="steps"||s.unit==="h (scheduled)"||(s.unit==="h"&&s.kind==="daily")?0:["count","%","% RH","h","ms","kg","AQI","ML","% full","µg/m³"].includes(s.unit)?Math.max(0,lo-pad):lo-pad),max=(["%","% RH"].includes(s.unit)?Math.min(100,hi+pad):hi+pad);
  const x=t=>53+(t-p[0].at)/(p.at(-1).at-p[0].at)*242,y=n=>10+(max-n)/(max-min)*76;
  const gap={hourly:3600000,daily:86400000,monthly:32*86400000,sampled:90*60000}[s.kind];const chunks=[];let segment=[];
  for(let i=0;i<p.length;i++){if(p[i].n===null||(i&&p[i].at-p[i-1].at>gap)){if(segment.length)chunks.push(segment);segment=[];}if(p[i].n!==null)segment.push(p[i]);}if(segment.length)chunks.push(segment);
@@ -118,8 +119,9 @@ export function renderHistorical(card,selected){
  const charts=h.series.map(s=>{const actual=s.points.filter(p=>p.n!==null),last=actual.at(-1);return '<div class="history-reading"><span>'+esc(s.label)+'</span><strong>'+esc(num.format(last.n)+" "+s.unit)+'</strong><p class="sub">Last recorded in period · '+esc(date(last,s))+' · '+actual.length+' recorded '+(actual.length===1?'point':'points')+'</p>'+(actual.length>=2?lineChart(s):'<p class="sub">One recorded reading; no trend line.</p>')+'</div>';}).join("");
  const latest=h.captures.at(-1);
  const records=latest?'<details class="history-captures" '+(!charts?'open':'')+'><summary>Captured dashboard readings ('+h.captures.length+')</summary><p class="sub">Capture time is not necessarily measurement time. Rolling totals and status refer to that captured snapshot.</p><label>Choose captured time <select data-capture-select>'+h.captures.map((r,i)=>'<option value="'+i+'"'+(i===h.captures.length-1?' selected':'')+'>'+esc(fullDate.format(r.at))+'</option>').join("")+'</select></label><div data-capture-body>'+renderCapture(latest)+'</div></details>':"";
+ const info=noteForCard(card);const sourceNote=info?'<p class="sub">'+esc(info.note)+' <a href="'+esc(info.url)+'" target="_blank" rel="noopener noreferrer">Historical source ↗</a></p>':"";
  const empty=!charts&&!latest?'<p class="history-empty">No recorded data for this period.'+(selected.period==="hour"&&h.measurement?' This source reports daily values, not hourly readings.':'')+'</p>':"";
- return nav+charts+records+empty+(h.available?'<p class="sub">Source history is shown only where available. Weather-model estimates are explicitly labelled; no fabricated readings or backfilled zeroes.</p>':'');
+ return nav+charts+records+empty+sourceNote+(!info&&h.available?'<p class="sub">Source history is shown only where available. Weather-model estimates are explicitly labelled; no fabricated readings or backfilled zeroes.</p>':'');
 }
 export function renderCapture(r){
  if(!r)return '<p class="sub">No capture selected.</p>';

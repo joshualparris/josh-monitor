@@ -1,0 +1,9 @@
+# Environmental archive sources
+
+CAMS global via Open-Meteo: hourly AQI/PM2.5/PM10 for about 60 days, complete Sydney-day means and incremental older chunks (one per local publication day, up to four years and no earlier than August 2022). Model estimates, ~45 km grid, not station measurements. https://open-meteo.com/en/docs/air-quality-api
+
+BOM Water Data Online daily mean storage volume, publicdata.au mirror (station 421078 Burrendong and 421148 Windamere), request five years, reject wrong stations, nonnumeric and unsuitable quality codes, retain actual ML rather than converting to a potentially incompatible percentage. Attribution: Bureau of Meteorology © Commonwealth of Australia, Water Data Online, CC BY 3.0 AU, https://www.bom.gov.au/waterdata/; serialised by National Digital https://publicdata.au/d/au-water-storage-levels/. Mirror availability and recent coverage require runtime verification. Monthly accessible percentage via existing WaterNSW read-only token, one extra request per snapshot, exact month rather than fabricated day; https://api.nsw.gov.au/Documentation/GenerateHar/26.
+
+RFS active feed only, historical third-party archive last updated 19 March 2020, does not cover November 2026. No historical counts inferred from fire perimeters or unrelated FRNSW response counts. https://github.com/beyondtracks/nsw-rfs-majorincidents-archive.
+
+Adzuna current 50km count is not an archived daily count; historical salary endpoint differs; JSA regional monthly Internet Vacancy Index is available at https://www.jobsandskills.gov.au/data/internet-vacancy-index. Separate monthly import not yet implemented. Source notes link these archives; missing periods stay missing. No additional credentials, paid subscriptions, private data or third-party browser requests. All provider retrieval in existing server-side pipeline; on unavailable source keep previous data.
