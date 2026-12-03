@@ -17,3 +17,10 @@ NSW NPWS fire perimeters can be useful as a separate burned-area layer. The Dubb
 - https://www.data.nsw.gov.au/data/dataset/fire-history-wildfires-and-prescribed-burns-1e8b6
 - https://www.airquality.nsw.gov.au/air-quality-data-services/data-explorer
 - https://www.bom.gov.au/climate/data/
+
+## Dubbo observations
+
+- NSW Government Climate and Atmospheric Science Branch, Air Quality NSW, DustWatch station 9830, hourly PM2.5 and PM10 observations in AEST. Each daily mean requires at least 18 distinct valid hourly readings. The monthly chart averages available daily means and reports the number of days. NSW Crown Copyright, CC BY 4.0. Recent observations may be provisional. https://www.airquality.nsw.gov.au/data-licence-statement
+- NOAA NCEI GHCN-Daily, Dubbo Airport station ASN00065070. Daily minima, maxima and precipitation use accepted provider rows and convert source tenths to °C or mm. Monthly values average available days. The rainfall average is mm per observed day. https://www.ncei.noaa.gov/products/land-based-station/global-historical-climatology-network-daily
+- Each source refreshes through the scheduled Pages snapshot. Valid previous observations survive provider errors. The daily chart retains at most 1,830 points per series and the monthly chart preserves longer coverage. There is no model filling in the measured series.
+- The October 2026 regional IVI workbook returned HTTP 403 from the publisher. No regional figures were derived from unrelated geography or national totals.

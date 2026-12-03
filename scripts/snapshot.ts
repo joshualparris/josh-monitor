@@ -5,9 +5,10 @@ import { runAll, rotated } from "./providers";
 import { probeDashboards } from "./dashboards";
 import {publicIds,uniqueCards,chartNumber} from "../site/monitor-contract.mjs";
 import {fitbitCards} from "../site/presentation.mjs";
-import {archiveCards} from "../site/history-nav.mjs";
+import {archiveCards, sydneyDate} from "../site/history-nav.mjs";
 import {updateWeatherArchive} from "./weather-history.mjs";
 import {mergeMonthlyVolume, monthlyVolume, updateEnvironmentArchive} from "./environment-history.mjs";
+import {updateObservedArchive} from "./observed-history.mjs";
 import {waterMonthly} from "./providers";
 import {gunzipSync} from "node:zlib";
 
@@ -182,13 +183,33 @@ try {
       fire_incidents: pick("fire", "Major incidents in NSW"),
     });
   }
-  const [weatherArchive,environmentArchive]=await Promise.all([updateWeatherArchive(prev.weatherArchive),updateEnvironmentArchive(prev.environmentArchive,Date.now(),undefined,waterMonthly)]);
+  const observedSeed = JSON.parse(readFileSync(new URL("./dubbo-observations.json", import.meta.url), "utf8"));
+  const [weatherArchive,environmentArchive,observedArchive]=await Promise.all([
+    updateWeatherArchive(prev.weatherArchive),
+    updateEnvironmentArchive(prev.environmentArchive,Date.now(),undefined,waterMonthly),
+    updateObservedArchive(prev.observedArchive, observedSeed)
+  ]);
   const fireArchive = JSON.parse(readFileSync(new URL("./rfs-archive.json", import.meta.url), "utf8"));
   for (const area of ["statewide", "narromine"] as const) {
     environmentArchive.series["rfs-" + area] = fireArchive.snapshots.map(
       (row: {day: string; statewide: number; narromine: number | null}) =>
         ({at: Date.parse(row.day + "T00:00:00Z"), n: row[area]})
     );
+  }
+  const fire = pub.find(card => card.id === "fire");
+  if (fire && (fire.status === "ok" || fire.status === "warn") && typeof fire.observedAt === "string") {
+    const observed = Date.parse(fire.observedAt);
+    if (Number.isFinite(observed)) {
+      const at = Date.parse(sydneyDate(observed) + "T00:00:00Z");
+      for (const [area, label] of [["statewide", "Major incidents in NSW"], ["narromine", "Major incidents in Narromine LGA"]]) {
+        const count = chartNumber(fire.metrics.find(metric => metric.label === label));
+        if (count === null) continue;
+        const key = "rfs-monitor-" + area;
+        const days = new Map((environmentArchive.series[key] ?? []).map(point => [point.at, point]));
+        days.set(at, {at, n: count});
+        environmentArchive.series[key] = [...days.values()].sort((a, b) => a.at - b.at).slice(-1830);
+      }
+    }
   }
   const damArchive = JSON.parse(readFileSync(new URL("./bom-storage-archive.json", import.meta.url), "utf8"));
   for (const dam of ["burrendong", "windamere"] as const) {
@@ -198,7 +219,7 @@ try {
       monthlyVolume(environmentArchive.series[dam + "-volume"] ?? [], Date.now())
     );
   }
-  writeFileSync("site/history.json", JSON.stringify({ points: points.slice(-1500),weatherArchive,environmentArchive }));
+  writeFileSync("site/history.json", JSON.stringify({ points: points.slice(-1500),weatherArchive,environmentArchive,observedArchive }));
   console.log("Environmental archive coverage: "+Object.entries(environmentArchive.series).map(([k,v])=>k+"="+v.length).join(", "));
   console.log("Public weather history: daily archive "+(weatherArchive.series["daily-mean"]?.length??0)+" days; recent hourly "+(weatherArchive.series["recent-hour-temp"]?.length??0)+" points.");
 } catch (e) { throw new Error("Public history could not be carried forward; keeping the previous deployment", { cause: e }); }

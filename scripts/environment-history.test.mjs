@@ -23,3 +23,23 @@ test("historic source archives use validated chart dates and preserve partial mo
   assert.deepEqual(mergeMonthlyVolume(seed, [], partial), seed);
  }
 });
+
+test("station observations reject invalid dates, flagged weather, and duplicate-hour inflation", async () => {
+ const {dustWatchDaily, ghcnDaily, updateObservedArchive} = await import("./observed-history.mjs");
+ const before = "2026-12-03";
+ const rows = Array.from({length: 18}, (_, hour) => ({
+  Site_Id: 9830, Date: "2026-11-29", Hour: hour + 1, Value: 0,
+  Parameter: {ParameterCode: "PM10d", Units: "µg/m³", SubCategory: "Hourly", Frequency: "Hourly average"}
+ }));
+ assert.equal(dustWatchDaily(rows, before)["dubbo-pm10"][0].n, 0);
+ assert.equal(dustWatchDaily(Array(24).fill(rows[0]), before)["dubbo-pm10"].length, 0);
+ const csv = "ID,DATE,ELEMENT,DATA_VALUE,M_FLAG,Q_FLAG,S_FLAG,OBS_TIME\n" +
+  "ASN00065070,20261129,TMAX,307,,,a,\nASN00065070,20261130,TMAX,100,,X,a,\n" +
+  "ASN00065070,20261131,TMAX,100,,,a,\nASN00065070,20261129,PRCP,0,,,a,";
+ const daily = ghcnDaily(csv, before);
+ assert.deepEqual(daily["dubbo-tmax"].map(point => point.n), [30.7]);
+ assert.equal(daily["dubbo-rain"][0].n, 0);
+ const seed = {"dubbo-pm10": dustWatchDaily(rows, before)["dubbo-pm10"]};
+ const archive = await updateObservedArchive(null, seed, now, async () => { throw Error("offline"); });
+ assert.deepEqual(archive.series, seed);
+});
