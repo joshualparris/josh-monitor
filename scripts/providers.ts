@@ -679,6 +679,33 @@ export function nightActivity() {
   });
 }
 
+/* ---------------- Local job market (Adzuna), cached ~24 h to stay inside the free 1,500 calls/month ---------------- */
+
+export function adzuna() {
+  return run({ id: "adzuna", name: "Dubbo job market (Adzuna)", group: "Environment" }, ["ADZUNA_APP_ID", "ADZUNA_APP_KEY"], async () => {
+    const prev = await getJson("https://joshualparris.github.io/josh-monitor/data.json");
+    const old = ((prev.body as any)?.results ?? []).find((r: any) => r.id === "adzuna" && r.status === "ok");
+    const at = old?.metrics?.find((m: any) => m.label === "Updated")?.value;
+    if (old && at && Date.now() - new Date(String(at)).getTime() < 23 * 3600e3) return { status: "ok" as Status, summary: old.summary, metrics: old.metrics };
+    const base = `https://api.adzuna.com/v1/api/jobs/au/search/1?app_id=${process.env.ADZUNA_APP_ID}&app_key=${process.env.ADZUNA_APP_KEY}&results_per_page=1`;
+    const [dubbo, it, au] = await Promise.all([getJson(`${base}&where=Dubbo&distance=50`), getJson(`${base}&where=Dubbo&distance=50&category=it-jobs`), getJson(base)]);
+    if (!dubbo.res.ok) return bad(dubbo.res.status, "Adzuna");
+    const d: any = dubbo.body, i: any = it.body, a: any = au.body;
+    const k = (n?: number) => (n == null ? "n/a" : `$${Math.round(n / 1000)}k`);
+    return {
+      status: "ok" as Status,
+      summary: `${d.count} jobs advertised within 50 km of Dubbo`,
+      metrics: [
+        { label: "Jobs within 50 km of Dubbo", value: d.count },
+        { label: "Average advertised salary (Dubbo area)", value: k(d.mean) },
+        { label: "IT jobs near Dubbo", value: i?.count ?? "n/a" },
+        { label: "Jobs advertised Australia-wide", value: a?.count ?? "n/a" },
+        { label: "Updated", value: new Date().toISOString() },
+      ],
+    };
+  });
+}
+
 /** Cards that need a paid plan or are on hold. Probe code is kept; remove an id from here to bring it back. */
 const HIDDEN = new Set(["deepseek", "streetview", "strava", "spotify"]);
 
@@ -688,7 +715,7 @@ export async function runAll(): Promise<ProbeResult[]> {
 
 async function runAllProbes(): Promise<ProbeResult[]> {
   return Promise.all([
-    action1(), github(), vercel(), strava(), withings(), spotify(), pocketSmith(), nightActivity(), healthPipeline(), bushfire(), airQuality(), weather(), waterNsw(), openRouter(), deepSeek(), groqPool(),
+    action1(), github(), vercel(), strava(), withings(), spotify(), pocketSmith(), nightActivity(), adzuna(), healthPipeline(), bushfire(), airQuality(), weather(), waterNsw(), openRouter(), deepSeek(), groqPool(),
     elevenLabs(), cartesia(), streetView(), mapillary(), cloudflare(),
   ]);
 }

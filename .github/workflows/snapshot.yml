@@ -23,6 +23,8 @@ jobs:
       ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
       GROQ_API_KEYS: ${{ secrets.GROQ_API_KEYS }}
       MONITOR_PASSCODE: ${{ secrets.MONITOR_PASSCODE }}
+      ADZUNA_APP_ID: ${{ secrets.ADZUNA_APP_ID }}
+      ADZUNA_APP_KEY: ${{ secrets.ADZUNA_APP_KEY }}
       MONITOR_EXTRA_JSON: ${{ secrets.MONITOR_EXTRA_JSON }}
       MONITOR_GH_TOKEN: ${{ secrets.MONITOR_GH_TOKEN }}
       MONITOR_VERCEL_TOKEN: ${{ secrets.MONITOR_VERCEL_TOKEN }}
