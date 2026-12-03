@@ -13,3 +13,5 @@ Compare only equal fully covered hourly/daily bins, retain sample counts and wei
 ## Quality gate and acceptance
 Synthetic encrypted fixtures only. Run unit tests, production build, Chromium responsive checks, axe in locked/unlocked light/dark, screenshot state matrix, emulated touch and throttled CPU. Screenshot hashes require a reviewed baseline; never generate screenshots from real private data. Physical older laptop/Android, NVDA/VoiceOver and real owner task testing remain manual.
 Owner tasks: locate critical issue <=5s, latest office reading <=10s, compare a week of sleep <=30s. Record elapsed time, errors, device, and feedback; repeat after changes. Automated locator timings are not human usability times. Re-score the original 12-dimension audit rubric after owner review; never claim 90/100 from automation alone.
+
+The initial CSS content-visibility experiment was removed after offscreen chart labels and viewport measurements became unreliable. Full chart DOM stays available; true lazy-rendering optimisation remains pending. Wide evidence tables scroll inside their own bounded region.
