@@ -168,7 +168,7 @@ function applyView(){
  byId("filter-count").textContent=visible+" of "+rows.length+" available cards"+(unlocked?" · unlocked scope":" · public scope")+(active?" · filtered":"")+(visible===0?" · no matching cards":"");
 }
 function openDetails(el){
- if(!el||el.hidden)return;const d=byId("detail-dialog");dialogTrigger=el.querySelector("[data-detail]");byId("detail-title").textContent=el.querySelector("h3").textContent;
+ if(!el||el.hidden)return;if(selectedTime.period!=="live"){el.querySelector(".card-history")?.scrollIntoView({block:"nearest"});return;}const d=byId("detail-dialog");dialogTrigger=el.querySelector("[data-detail]");byId("detail-title").textContent=el.querySelector("h3").textContent;
  const copy=el.querySelector(".card-details").cloneNode(true);copy.open=true;byId("detail-body").replaceChildren(copy);for(const ch of el.querySelectorAll(".chart-table")){const detail=ch.cloneNode(true);byId("detail-body").append(detail);}
  if(el.dataset.scope==="Public"&&publicIds.has(el.dataset.cardId)){const link=document.createElement("a");link.href="#"+el.id;link.textContent="Direct card link";byId("detail-body").prepend(link);}if(!d.open)d.showModal();byId("close-detail").focus();
 }
@@ -218,7 +218,7 @@ function applyHistory(){
   if(live){panel.replaceChildren();delete panel.dataset.timeKey;}else if(panel.dataset.timeKey!==key){panel.innerHTML=renderHistorical(c,selectedTime);panel.dataset.timeKey=key;for(const b of panel.querySelectorAll('[data-history-step="1"]'))b.disabled=byId("history-next").disabled;}
  }
  const estate=scope().priv.find(c=>c.id==="dashboards"),panel=byId("estate-history"),body=byId("estate-live");
- if(estate&&panel&&body){panel.hidden=live;body.hidden=!live;if(live){panel.replaceChildren();delete panel.dataset.timeKey;}else if(panel.dataset.timeKey!==key){panel.innerHTML=renderHistorical(estate,selectedTime);panel.dataset.timeKey=key;}}
+ if(estate&&panel&&body){panel.hidden=live;body.hidden=!live;if(live){panel.replaceChildren();delete panel.dataset.timeKey;}else if(panel.dataset.timeKey!==key){panel.innerHTML=renderHistorical(estate,selectedTime);panel.dataset.timeKey=key;for(const b of panel.querySelectorAll('[data-history-step="1"]'))b.disabled=byId("history-next").disabled;}}
 }
 function changeTime(s){selectedTime=s;syncTime();applyHistory();}
 function initHistory(){

@@ -11,7 +11,7 @@ const finite=v=>typeof v==="number"&&Number.isFinite(v);
 const valueText=v=>finite(v)?num.format(v):typeof v==="string"?v:"Not available";
 const timestamp=v=>typeof v==="string"&&/^\d{4}-\d{2}-\d{2}T/.test(v)?Date.parse(v):NaN;
 const isMeta=l=>/^(source|provenance|connection|rule|data last committed|snapshot taken|updated|data ends|observed at|reading age|last updated|data last updated)\b/i.test(l);
-const exactScalar=v=>finite(v)||typeof v==="string"&&/^(?:[+$-]?\d[\d,.]*(?:\s*(?:% RH|%|°C|kg|bpm|ms|h|min|km\/h|\/min|\/100))?(?:\s*\/\s*\d[\d,.]*)?|\d+h\s*\d+m|\d[\d,.]*\s+of\s+\d[\d,.]*)$/i.test(v.trim());
+const exactScalar=v=>finite(v)||typeof v==="string"&&/^(?:[+$-]?\d[\d,.]*(?:\s*(?:% RH|%|°C|kg|bpm|ms|steps|h|min|km\/h|\/min|\/100))?(?:\s*\/\s*\d[\d,.]*)?|\d+h\s*\d+m|\d[\d,.]*\s+of\s+\d[\d,.]*)$/i.test(v.trim());
 const get=(metrics,label)=>metrics.find(m=>m.label===label);
 export const statusOf=cardState;
 const dateValue=(m,now)=>{if(m.label==="Observed at (UTC)"&&Number.isFinite(timestamp(m.value)))return local.format(timestamp(m.value))+" (Sydney) · "+m.value;if(m.label==="Reading age"){return valueText(m.value)+" at snapshot";}return valueText(m.value);};
@@ -53,7 +53,7 @@ export function renderCard(r,now=Date.now(),scope="public"){
  const metrics=Array.isArray(r.metrics)?r.metrics.filter(m=>m&&typeof m.label==="string"):[],status=statusOf(r,now);
  const series=metrics.map(m=>({m,s:parseSeries(m)})).filter(x=>x.s);
  const used=new Set(series.map(x=>x.m));
- const primary=(r.id.startsWith("fitbit-")?[metrics[0]?.label]:priorityLabels[r.id]??[]).map(l=>get(metrics,l)).filter(m=>m&&exactScalar(m.value));
+ const primary=(r.id.startsWith("fitbit-")?[metrics[0]?.label]:priorityLabels[r.id]??[]).map(l=>get(metrics,l)).filter(m=>m&&(exactScalar(m.value)||finite(m.numeric)));
  if(!primary.length)primary.push(...metrics.filter(m=>!used.has(m)&&!isMeta(m.label)&&!/^Raw /i.test(m.label)&&exactScalar(m.value)).slice(0,2));
  primary.forEach(m=>used.add(m));
  const compare=partitionChart(r,metrics);

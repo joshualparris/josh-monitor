@@ -44,7 +44,7 @@ export function nativeSeries(card){
  const explicit=Array.isArray(card?.historySeries)?card.historySeries:[];
  const metrics=(card?.metrics??[]).map(m=>m?.series);
  const all=explicit.length?[...explicit,...(card.id?.startsWith("fitbit-")?[]:metrics)]:metrics;
- return all.filter(s=>validateSeries(s,1));
+ const unique=new Map();for(const s of all){if(validateSeries(s,1)&&!unique.has(keyFor(s)))unique.set(keyFor(s),s);}return [...unique.values()];
 }
 export function mergeSeries(previous,current){
  const map=new Map();
