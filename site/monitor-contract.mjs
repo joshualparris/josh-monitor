@@ -1,7 +1,7 @@
 // Validated, numeric chart contract. Presentation strings are never chart inputs.
 export const finite=v=>typeof v==="number"&&Number.isFinite(v);
 export const instant=v=>typeof v==="string"&&/^\d{4}-\d{2}-\d{2}T.*(?:Z|[+-]\d{2}:\d{2})$/.test(v)?Date.parse(v):NaN;
-const bounds={"°C":[-80,100],"% RH":[0,100],"%":[0,100],h:[0,24],bpm:[1,300],ms:[0,10000],steps:[0,1000000],kg:[0,500],AQI:[0,1000],"US$":[-1000000,1000000],AUD:[-100000000,100000000],count:[0,1000000000]};
+const bounds={"°C":[-80,100],"% RH":[0,100],"%":[0,100],h:[0,24],bpm:[1,300],ms:[0,10000],steps:[0,1000000],kg:[0,500],AQI:[0,1000],"µg/m³":[0,100000],ML:[0,10000000],"% full":[0,200],"US$":[-1000000,1000000],AUD:[-100000000,100000000],count:[0,1000000000]};
 export function validateSeries(s,minRecorded=2){
  if(!s||!Object.hasOwn(bounds,s.unit)||!["hourly","daily","monthly","sampled"].includes(s.kind)||typeof s.label!=="string"||!Array.isArray(s.points)||s.points.length<minRecorded||s.points.length>2000)return null;
  const [min,max]=bounds[s.unit];let previous=-Infinity;let count=0;

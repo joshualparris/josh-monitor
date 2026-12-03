@@ -28,6 +28,7 @@ import {partitionCards,counts,states,instant,attentionModel,normalizeTimedRows,u
 import {sections,sectionOf,matchCard,cleanPrefs,defaultPrefs,sourceName,stateIcon} from "./presentation.mjs";
 import {selection,windowFor,shiftSelection,sydneyDate,sydneyHour,historicalView} from "./history-nav.mjs";
 import {weatherSeries} from "./weather-history.mjs";
+import {environmentSeries,sourceInfo} from "./environment-history.mjs";
 const G=["Health","Environment","AI","Voice","Maps","Edge","Personal","Fleet","Code","Hosting"];
 
 const fmt=new Intl.DateTimeFormat("en-AU",{timeZone:"Australia/Sydney",dateStyle:"medium",timeStyle:"short"});
@@ -65,11 +66,11 @@ function renderGroupScope(rows,prefix){return renderGroups(rows,groupOrder(rows)
 function renderPublic(){byId("out").innerHTML=renderGroupScope(scope().pub,"public-");}
 function renderHistory(){
  const defs=[["temp_c","Outdoor temperature","°C"],["humidity","Outdoor humidity","% RH"],["aqi","Air quality","AQI"],["burrendong_pct","Burrendong dam","%"],["windamere_pct","Windamere dam","%"],["fire_incidents","NSW major fire incidents","count"]];
- const charts=defs.map(([key,label,unit])=>({key,label,series:normalizeTimedRows(historyData?.points,key,unit,"sampled",label+" · Monitor samples"),archive:weatherSeries(historyData?.weatherArchive,key)})).filter(x=>x.series||x.archive.length);
+ const charts=defs.map(([key,label,unit])=>({key,label,series:normalizeTimedRows(historyData?.points,key,unit,"sampled",label+" · Monitor samples"),archive:[...weatherSeries(historyData?.weatherArchive,key),...environmentSeries(historyData?.environmentArchive,key)]})).filter(x=>x.series||x.archive.length);
  historyCards=charts.map(({key,label,series,archive})=>{
  const all=[...(series?[series]:[]),...archive],latest=Math.max(...all.flatMap(s=>s.points.filter(p=>p.n!==null).map(p=>p.at)));
  const display=series??archive.find(s=>s.kind==="hourly")??archive[0];
- return {id:"history-"+key,name:label+" history",group:"Environment",status:"ok",summary:archive.length?"Historical weather-model estimates and collected samples; source labelled":"Recorded historical samples, not current values",sourceName:archive.length?"Open-Meteo ERA5 and recent weather-model estimates; Josh Monitor samples":"Josh Monitor public hourly history",sourceUrl:archive.length?"https://open-meteo.com/en/docs/historical-weather-api":undefined,historySeries:all,metrics:[{label:"Recorded sample series",value:display.points.filter(p=>p.n!==null).length,series:{...display,points:display.points.slice(-48)}}],observedAt:new Date(latest).toISOString(),ms:0};
+ return {id:"history-"+key,name:label+" history",group:"Environment",status:"ok",summary:archive.length?"Source history and collected samples; series labelled":"Recorded historical samples, not current values",sourceName:sourceInfo[key]?.name??(archive.length?"Open-Meteo ERA5 and recent weather-model estimates; Josh Monitor samples":"Josh Monitor public hourly history"),sourceUrl:sourceInfo[key]?.url??(archive.length?"https://open-meteo.com/en/docs/historical-weather-api":undefined),historySeries:all,metrics:[{label:"Recorded sample series",value:display.points.filter(p=>p.n!==null).length,series:{...display,points:display.points.slice(-48)}}],observedAt:new Date(latest).toISOString(),ms:0};
  });
  const pairs={temp_c:"weather",humidity:"weather",aqi:"air",burrendong_pct:"waternsw",windamere_pct:"waternsw",fire_incidents:"fire"};
  for(const c of publicCards){const source=charts.filter(x=>pairs[x.key]===c.id).flatMap(x=>[...(x.series?[x.series]:[]),...x.archive]);if(source.length)c.historySeries=[...(c.historySeries??[]).filter(s=>!source.some(x=>x.label===s.label)),...source];}
