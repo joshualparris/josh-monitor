@@ -1,10 +1,16 @@
 name: snapshot
 on:
-  schedule: [{cron: "*/15 * * * *"}]
+  # Avoid the common quarter-hour runner surge while retaining 15-minute snapshots.
+  schedule: [{cron: "7,22,37,52 * * * *"}]
   workflow_dispatch:
-  push: {branches: [main]}
+  push:
+    branches: [main]
+    paths-ignore:
+      - "README.md"
+      - "docs/**"
 permissions: {contents: read, pages: write, id-token: write}
-concurrency: {group: pages, cancel-in-progress: true}
+# Never interrupt an active Pages publication with a scheduled refresh.
+concurrency: {group: pages, cancel-in-progress: false}
 jobs:
   build:
     runs-on: ubuntu-latest
