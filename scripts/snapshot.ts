@@ -3,9 +3,11 @@ import { webcrypto as c } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { runAll, rotated } from "./providers";
 import { probeDashboards } from "./dashboards";
+import {publicIds,uniqueCards,chartNumber} from "../site/monitor-contract.mjs";
 
 const all = await runAll();
-const short = (r: (typeof all)[number]) => ({ ...r, error: r.error ? r.error.slice(0, 80) : undefined });
+// Never publish exception strings: upstream errors may contain credential-bearing URLs.
+const short = (r: (typeof all)[number]) => {const {error,...safe}=r;return safe;};
 // Cards pulled by hand through the browser or chat (snapshots), kept in a repo secret, shown in the private panel.
 let extra: any[] = [];
 try { extra = JSON.parse(process.env.MONITOR_EXTRA_JSON || "{}").cards ?? []; } catch { console.warn("MONITOR_EXTRA_JSON invalid"); }
@@ -20,27 +22,21 @@ extra = [...auto, ...extra.filter((c: any) => !autoIds.has(c.id))];
 // Never include message contents, calendar titles, account identifiers, or credentials.
 async function connectedAccountCards(): Promise<any[]> {
   const token = process.env.MONITOR_GH_TOKEN;
-  if (!token) return [];
+  let sources:Record<string,any>={};
   try {
-    const res = await fetch("https://api.github.com/repos/Parris-Tech-Services/JoshHub/contents/monitor-data/connector-metrics.json?ref=monitor-connector-data", {
-      headers: { authorization: "Bearer " + token, accept: "application/vnd.github.raw+json" },
-      redirect: "error", signal: AbortSignal.timeout(12000)
-    });
-    if (!res.ok) return [];
-    const body = await res.text();
-    if (body.length > 20000) return [];
-    const data = JSON.parse(body);
-    if (data.schemaVersion !== 1 || !data.sources || typeof data.sources !== "object") return [];
-    const cards: any[] = [];
-    const add = (id: string, name: string, group: string, keys: [string,string][]) => {
-      const s = data.sources[id];
-      if (!s || typeof s.observedAt !== "string") return;
-      const age = Date.now() - Date.parse(s.observedAt);
-      if (!Number.isFinite(age) || age < -300000 || age > 3 * 3600000) return;
-      const metrics = keys.flatMap(([key,label]) => typeof s[key] === "number" && Number.isFinite(s[key]) && s[key] >= 0 ? [{label,value:s[key]}] : []);
-      if (!metrics.length) return;
-      cards.push({id:"connector-"+id,name,group,status:age > 90*60000?"warn":"ok",summary:age>90*60000?"Last successful reading (refresh delayed)":"Verified connected-account reading",metrics:[...metrics,{label:"Observed",value:s.observedAt},{label:"Source",value:"Connected account · hourly aggregate"}],ms:0,generatedAt:s.observedAt});
-    };
+    if(token){
+      const res=await fetch("https://api.github.com/repos/Parris-Tech-Services/JoshHub/contents/monitor-data/connector-metrics.json?ref=monitor-connector-data",{headers:{authorization:"Bearer "+token,accept:"application/vnd.github.raw+json"},redirect:"error",signal:AbortSignal.timeout(12000)});
+      if(res.ok){const body=await res.text();if(body.length<=20000){const data=JSON.parse(body);if(data.schemaVersion===1&&data.sources&&typeof data.sources==="object")sources=data.sources;}}
+    }
+  }catch{console.warn("Connected account aggregate feed unavailable");}
+  const cards:any[]=[];
+  const add=(id:string,name:string,group:string,keys:[string,string][])=>{
+    const s=sources[id],observedAt=typeof s?.observedAt==="string"?s.observedAt:undefined,age=Date.now()-Date.parse(observedAt??"");
+    const valid=Number.isFinite(age)&&age>=-300000;
+    const metrics=valid?keys.flatMap(([key,label])=>typeof s[key]==="number"&&Number.isFinite(s[key])&&s[key]>=0?[{label,value:s[key]}]:[]):[];
+    const state=!metrics.length?"unavailable":age>10800000?"stale":age>5400000?"delayed":"ok";
+    cards.push({id:"connector-"+id,name,group,status:state==="ok"?"ok":"warn",state,summary:state==="ok"?"Verified connected-account reading":state==="unavailable"?"No verified aggregate available; check the connected-account sync.":state==="stale"?"Last verified aggregate; refresh overdue.":"Aggregate refresh delayed.",metrics:[...metrics,{label:"Source",value:"Connected account · hourly aggregate"}],ms:0,observedAt:valid?observedAt:undefined,freshForMs:5400000,collectedAt:new Date().toISOString()});
+  };
     add("calendar","Google Calendar (personal)","Personal",[["calendarCount","Accessible calendars"],["ownedCount","Owned calendars"],["primaryEventsNext7Days","Primary calendar events · next 7 days"],["timedBusyHoursNext7Days","Scheduled hours · next 7 days (includes sleep)"]]);
     add("gmail","Gmail (primary personal)","Personal",[["inboxMessages","Inbox messages"],["inboxUnread","Unread inbox"],["allUnread","Unread across mailbox"]]);
     add("supabase","Supabase database estate","Hosting",[["projects","Projects"],["activeHealthy","Active healthy"],["inactive","Inactive"]]);
@@ -52,12 +48,11 @@ async function connectedAccountCards(): Promise<any[]> {
     add("elevenagents","ElevenLabs voice agents (owned)","Personal",[["agents","Owned agents"],["calls7d","Calls in last 7 days"]]);
     add("gmailTopics","Gmail activity (subject matches, 30 days)","Personal",[["receipts30d","Receipt, invoice or order-confirmation messages"],["delivery30d","Tracking, shipment or delivery messages"],["subscriptions30d","Subscription or renewal messages"]]);
     add("railwayDeployments","Railway services and recent deployments","Hosting",[["services","Services"],["environments","Environments"],["recentDeployments","Recent deployment records (up to 20)"],["recentSuccessful","Successful in returned deployment records"],["recentFailedOrCrashed","Failed or crashed in returned records"]]);
-    add("healthSync","HealthLens database and sync freshness","Personal",[["dailyRows","Daily summary rows"],["climateRows","Bedroom climate rows"],["reportRows","Private report rows"],["importRows","Health sync import rows"],["climateAgeHours","Climate age at reading (hours)"],["reportAgeHours","Report age at reading (hours)"]]);
+    add("healthSync","HealthLens database and sync freshness","Personal",[["dailyRows","Daily summary rows"],["climateRows","Climate rows (HealthLens)"],["reportRows","Private report rows"],["importRows","Health sync import rows"],["climateAgeHours","Climate age at reading (hours)"],["reportAgeHours","Report age at reading (hours)"]]);
     return cards;
-  } catch { console.warn("Connected account aggregate feed unavailable"); return []; }
 }
 
-const priv = [...extra, ...all.filter((r) => ["Fleet", "Code", "Hosting", "Personal"].includes(r.group)).map(short)];
+const priv = [...extra, ...all.filter((r) => !publicIds.has(r.id)).map(short)];
 
 // CI evidence is separate from device patch posture or code-quality scores.
 async function systemWorkflowCards(): Promise<any[]> {
@@ -94,7 +89,7 @@ async function systemWorkflowCards(): Promise<any[]> {
 }
 
 // Local owner-operated collector is independent of the hourly cloud account writer.
-// A missing file or expired source produces no card, not a misleading zero.
+// Keep valid last observations when stale; missing values are not zero.
 async function localSystemCards(): Promise<any[]> {
  const token=process.env.MONITOR_GH_TOKEN;
  if(!token)return [];
@@ -108,9 +103,9 @@ async function localSystemCards(): Promise<any[]> {
    const row=data.sources[id];
    if(!row||typeof row.observedAt!=="string")return;
    const age=Date.now()-Date.parse(row.observedAt);
-   if(!Number.isFinite(age)||age < -60000||age > 1800000)return;
+   if(!Number.isFinite(age)||age < -60000)return;
    if(!keys.every(([key])=>typeof row[key]==="number"&&Number.isFinite(row[key])&&row[key]>=0))return;
-   cards.push({id:"local-"+id,name,group:"Fleet",status:"ok",summary:"Local read-only observation; not permission to execute jobs or patches",generatedAt:row.observedAt,metrics:[...keys.map(([key,label])=>({label,value:row[key]})),{label:"Observed",value:row.observedAt}],ms:0});
+   cards.push({id:"local-"+id,name,group:"Fleet",status:age>1800000?"warn":"ok",state:age>1800000?"stale":undefined,summary:"Local read-only observation; not permission to execute jobs or patches",observedAt:row.observedAt,freshForMs:1800000,collectedAt:new Date().toISOString(),generatedAt:row.observedAt,metrics:[...keys.map(([key,label])=>({label,value:row[key]})),{label:"Observed",value:row.observedAt}],ms:0});
   };
   add("forgegrid","ForgeGrid coordinator (local)",[["totalWorkers","Workers"],["onlineWorkers","Online"],["offlineWorkers","Offline"],["unknownWorkers","Unknown"]]);
   add("autopatch","AutoPatch local checks",[["checks","Checks"],["pass","Passed"],["fail","Failed"],["unknown","Unknown"]]);
@@ -135,10 +130,12 @@ console.log("System workflow source IDs: "+(workflowCards.map(r=>r.id).join(", "
 priv.push(...all.filter(r=>["cloudflare","elevenlabs"].includes(r.id) && (r.status==="ok"||r.status==="warn") && r.metrics.length>0).map(short));
 console.log("Private connector source IDs: "+(connectedCards.map(r=>r.id).join(", ")||"none (missing or expired)"));
 const dash = await probeDashboards().catch(e => {console.warn("Canonical dashboard probes unavailable: "+String(e?.message??"unknown").slice(0,100));return null;});
-priv.push({id:"dashboards",group:"Dashboards",name:"Canonical estate monitoring",status:dash?"ok":"warn",summary:dash?.summary??"Canonical registry unavailable; no current results.",metrics:[],ms:0,generatedAt:dash?.generatedAt??new Date().toISOString(),dash:dash?.rows??[]} as any);
+priv.push({id:"dashboards",group:"Dashboards",name:"Canonical estate monitoring",status:dash?"ok":"warn",state:dash?"ok":"unavailable",summary:dash?.summary??"Canonical registry unavailable; no current results.",metrics:[],ms:0,generatedAt:dash?.generatedAt??new Date().toISOString(),dash:dash?.rows??[],checks:dash?.checks,attentionTargets:dash?.attentionTargets} as any);
 if(dash)console.log(dash.summary);
-const pub = all.filter((r) => !["Fleet", "Code", "Hosting", "Personal"].includes(r.group)).map(short);
-writeFileSync("site/data.json", JSON.stringify({ generatedAt: new Date().toISOString(), results: pub }, null, 1));
+const publishedAt=new Date().toISOString();
+const pub=uniqueCards(all.filter(r=>publicIds.has(r.id)).map(short)).map(r=>({...r,publishedAt}));
+const privateCards=uniqueCards(priv).map(r=>{const {error,...safe}=r;return {...safe,publishedAt};});
+writeFileSync("site/data.json",JSON.stringify({generatedAt:publishedAt,results:pub},null,1));
 
 // Rolling history of the public numeric readings (one point per hour, last ~60 days).
 try {
@@ -146,8 +143,7 @@ try {
   const points: any[] = Array.isArray(prev.points) ? prev.points : [];
   const last = points[points.length - 1];
   if (!last || Date.now() - new Date(last.t).getTime() > 55 * 60_000) {
-    const num = (v: unknown) => { const n = parseFloat(String(v).replace(/[^0-9.\-]/g, "")); return Number.isFinite(n) ? n : null; };
-    const pick = (id: string, label: string) => num(pub.find((r) => r.id === id)?.metrics.find((m) => m.label === label)?.value);
+    const pick=(id:string,label:string)=>{const r=pub.find(r=>r.id===id);return r&&(r.status==="ok"||r.status==="warn")?chartNumber(r.metrics.find(m=>m.label===label)):null;};
     points.push({
       t: new Date().toISOString(),
       temp_c: pick("weather", "Temperature"), humidity: pick("weather", "Humidity"), aqi: pick("air", "US AQI"),
@@ -163,7 +159,7 @@ if (!pass) throw new Error("MONITOR_PASSCODE not set");
 const salt = c.getRandomValues(new Uint8Array(16)), iv = c.getRandomValues(new Uint8Array(12));
 const km = await c.subtle.importKey("raw", new TextEncoder().encode(pass), "PBKDF2", false, ["deriveKey"]);
 const key = await c.subtle.deriveKey({ name: "PBKDF2", salt, iterations: 600000, hash: "SHA-256" }, km, { name: "AES-GCM", length: 256 }, false, ["encrypt"]);
-const ct = new Uint8Array(await c.subtle.encrypt({ name: "AES-GCM", iv }, key, new TextEncoder().encode(JSON.stringify(priv))));
+const ct = new Uint8Array(await c.subtle.encrypt({ name: "AES-GCM", iv }, key, new TextEncoder().encode(JSON.stringify(privateCards))));
 const b = (u: Uint8Array) => Buffer.from(u).toString("base64");
 writeFileSync("site/private.json", JSON.stringify({ salt: b(salt), iv: b(iv), data: b(ct) }));
 console.log(all.map((r) => `${r.status} ${r.name}`).join("\n"));

@@ -1,0 +1,35 @@
+// Validated, numeric chart contract. Presentation strings are never chart inputs.
+export const finite=v=>typeof v==="number"&&Number.isFinite(v);
+export const instant=v=>typeof v==="string"&&/^\d{4}-\d{2}-\d{2}T.*(?:Z|[+-]\d{2}:\d{2})$/.test(v)?Date.parse(v):NaN;
+const bounds={"°C":[-80,100],"% RH":[0,100],"%":[0,100],h:[0,24],bpm:[1,300],ms:[0,10000],steps:[0,1000000],AQI:[0,1000],"US$":[-1000000,1000000],count:[0,1000000000]};
+export function validateSeries(s){
+ if(!s||!Object.hasOwn(bounds,s.unit)||!["hourly","daily","monthly","sampled"].includes(s.kind)||typeof s.label!=="string"||!Array.isArray(s.points)||s.points.length<2||s.points.length>2000)return null;
+ const [min,max]=bounds[s.unit];let previous=-Infinity;let count=0;
+ for(const p of s.points){if(!p||!Number.isSafeInteger(p.at)||p.at<=previous||p.at<0||p.at>4102444800000||!(p.n===null||(finite(p.n)&&p.n>=min&&p.n<=max)))return null;previous=p.at;if(p.n!==null)count++;}
+ return count>=2?s:null;
+}
+export function validatePartition(total,parts){
+ if(!Number.isSafeInteger(total)||total<=0||!Array.isArray(parts)||parts.length<2||parts.length>50||parts.some(p=>!p||typeof p.label!=="string"||!Number.isSafeInteger(p.value)||p.value<0)||new Set(parts.map(p=>p.label)).size!==parts.length||parts.reduce((n,p)=>n+p.value,0)!==total)return null;
+ return parts;
+}
+export const publicIds=new Set(["weather","waternsw","openrouter","deepseek","groq","elevenlabs","cartesia","streetview","mapillary","cloudflare","fire","air","healthfeed","adzuna"]);
+export function uniqueCards(cards){const seen=new Set();return (Array.isArray(cards)?cards:[]).filter(c=>c&&typeof c.id==="string"&&c.id&&typeof c.name==="string"&&typeof c.group==="string"&&Array.isArray(c.metrics)&&!seen.has(c.id)&&seen.add(c.id));}
+export function chartNumber(m){return finite(m?.numeric)?m.numeric:finite(m?.value)?m.value:null;}
+export const states={ok:"Healthy",warn:"Attention",down:"Failed",unconfigured:"Not configured",stale:"Stale",delayed:"Delayed",unknown:"Unknown",disabled:"Disabled",protected:"Protected",unavailable:"Unavailable"};
+export function cardState(c,now=Date.now()){
+ const state=Object.hasOwn(states,c.state)?c.state:Object.hasOwn(states,c.status)?c.status:"unknown";
+ if(["disabled","down","unconfigured","unknown","unavailable","protected"].includes(state))return state;
+ const observed=instant(c.observedAt),published=instant(c.publishedAt);
+ if(finite(c.freshForMs)&&c.freshForMs>0&&Number.isFinite(observed)&&now-observed>c.freshForMs)return c.id.startsWith("connector-")&&now-observed<=10800000?"delayed":"stale";
+ if(Number.isFinite(published)&&now-published>35*60000)return "stale";
+ return state;
+}
+export function counts(cards,now=Date.now()){const out=Object.fromEntries(Object.keys(states).map(k=>[k,0]));for(const c of uniqueCards(cards))out[cardState(c,now)]++;return out;}
+export function normalizeTimedRows(rows,key,unit,kind,label,timeKey="t"){
+ const points=[];const seen=new Set();
+ for(const r of Array.isArray(rows)?rows:[]){const t=r?.[timeKey],at=timeKey==="date"&&typeof t==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(t)?Date.parse(t+"T00:00:00Z"):instant(t);
+ if(!Number.isSafeInteger(at)||seen.has(at))continue;seen.add(at);
+ const v=r[key];const b=bounds[unit];points.push({at,n:b&&finite(v)&&v>=b[0]&&v<=b[1]?v:null});}
+ points.sort((a,b)=>a.at-b.at);return validateSeries({unit,kind,label,points:points.slice(-1500)});
+}
+export function partitionCards(publicCards,privateCards){const pub=uniqueCards(publicCards),ids=new Set(pub.map(c=>c.id));return {pub,priv:uniqueCards(privateCards).filter(c=>!ids.has(c.id))};}

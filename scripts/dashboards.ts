@@ -101,7 +101,7 @@ async function repo(full: string) {
   } catch { return { live: "down" as const, note: "GitHub unreachable" }; }
 }
 
-export async function probeDashboards(): Promise<{ rows: DashRow[]; summary: string; generatedAt: string }> {
+export async function probeDashboards(): Promise<{ rows: DashRow[]; summary: string; generatedAt: string; checks:{total:number;reachable:number;protected:number;failed:number;unknown:number}; attentionTargets:{url:string;state:"failed"|"unknown";reason:string}[] }> {
   const {projects,history,revision}=await loadCanonicalRegistry();
   const targets=targetsFor(projects,history);
   const urls=[...new Map(targets.filter(x=>x.kind==="site"&&x.url).map(x=>[urlKey(x.url!),x.url!])).values()];
@@ -114,5 +114,5 @@ export async function probeDashboards(): Promise<{ rows: DashRow[]; summary: str
   });
   const n=(state:string)=>webResults.filter(r=>r.live===state).length;
   const summary=projects.length+" canonical projects · "+urls.length+" unique HTTP targets · "+n("up")+" reachable · "+n("locked")+" protected · "+n("down")+" failed · "+n("none")+" unverified · "+history.length+" historical observations · registry "+revision.slice(0,7);
-  return {rows,summary,generatedAt:new Date().toISOString()};
+  return {rows,summary,generatedAt:new Date().toISOString(),checks:{total:urls.length,reachable:n("up"),protected:n("locked"),failed:n("down"),unknown:n("none")},attentionTargets:urls.flatMap((url,i)=>{const r=webResults[i];return r.live==="down"||r.live==="none"?[{url,state:r.live==="down"?"failed" as const:"unknown" as const,reason:r.note}]:[]})};
 }

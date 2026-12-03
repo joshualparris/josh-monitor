@@ -45,7 +45,7 @@ async function feed(id: string, name: string, limitDays: number, src: string, fn
     const stale = o.when.days > limitDays;
     const status: Status = stale ? "warn" : "ok";
     return {
-      id, name, group: "Personal", status, ms: Date.now() - t,
+      id, name, group: "Personal", status, state:stale?"stale":"ok",sourcePublishedAt:o.when.date.length===10?o.when.date+"T00:00:00Z":o.when.date,collectedAt:new Date().toISOString(), ms: Date.now() - t,
       summary: `${o.summary}${stale ? ` - data is ${o.when.days} days old (limit ${limitDays})` : ""}`,
       metrics: [...o.metrics, { label: "Data last committed", value: age(o.when) }, { label: "Provenance", value: src }, { label: "Connection", value: "connected (read from private repo)" }],
     };
@@ -132,7 +132,7 @@ export async function repoFeeds(): Promise<ProbeResult[]> {
       when: { date: gen, days },
       summary: `${all.length} projects in the canonical register: ${count("live")} live, ${count("protected")} protected, ${count("private")} private, ${count("stale")} stale; monitor tracks ${covered} of ${liveish.length} live sites`,
       metrics: [
-        { label: "Canonical register size", value: all.length },
+        { label: "Canonical register size", value: all.length, parts:[{label:"Live",value:count("live")},{label:"Protected",value:count("protected")},{label:"Private",value:count("private")},{label:"No site",value:count("none")},{label:"Stale",value:count("stale")}] },
         { label: "Live / protected", value: `${count("live")} / ${count("protected")}` },
         { label: "Private / none / stale", value: `${count("private")} / ${count("none")} / ${count("stale")}` },
         { label: "Live sites in canonical probe scope", value: `${covered} of ${liveish.length}`, pct: Math.round((covered / liveish.length) * 100) },
