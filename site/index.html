@@ -45,43 +45,75 @@ summary{cursor:pointer;font-size:14px;font-weight:600;line-height:1.6}
 @media(prefers-color-scheme:dark){.temp-chart{color:#fbbf24}.cool-chart{color:#7dd3fc}}
 @media(max-width:380px){.card{padding:13px}.card-heading{flex-wrap:wrap}.metric{grid-template-columns:1fr;gap:3px}.metric dd{text-align:left}}
 
+
+.overview{margin:16px 0 24px}.overview-header,.private-toolbar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px}.overview-header h2{margin:0}.overview-scope{font-weight:600;font-size:14px}.overview-counts{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;margin:12px 0}.overview-counts .kpi strong{font-size:24px}.attention-list{margin:10px 0;padding:0;list-style:none}.attention-list li{border-top:1px solid var(--line);padding:9px 0;display:flex;gap:12px;align-items:baseline;justify-content:space-between}.attention-list li>div{min-width:0;overflow-wrap:anywhere}.attention-list p{margin:3px 0;color:var(--mut);font-size:13px}.nav-links{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}.nav-links a{padding:5px 9px;background:var(--bg);border-radius:6px;font-size:13px}.stale,.delayed{background:#d97706}.unavailable,.unknown,.disabled{background:#64748b}.protected{background:#2563eb}.card-age{font-size:12px;margin:-8px 0 8px}.chart-note{font-size:12px}.table-scroll{overflow:auto;max-width:100%}.chart-table td:last-child{font-size:11px}.monitor-card{scroll-margin-top:12px}.overview-note{font-size:13px}.health-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:10px}.health-grid .mini-chart{min-width:0}.refresh-status{font-size:13px}.status-message{font-size:13px;color:var(--mut)}.private-toolbar h2{margin:0}.private-toolbar{margin:24px 0 12px}.lock input{max-width:100%;margin-bottom:5px}
 </style></head><body><main>
-<h1>Josh Monitor</h1><p class="sub" id="meta">Loading…</p>
+<h1>Josh Monitor</h1><p class="sub" id="meta" role="status">Loading…</p><section class="card overview" aria-label="Monitoring overview"><div class="overview-header"><h2>Overview</h2><button id="refresh" type="button">Refresh now</button></div><p id="refresh-status" class="refresh-status sub" role="status"></p><div id="overview-content"></div></section>
 <h2>My health (Fitbit, automatic)</h2><div class="card hl" id="hl"></div>
 <div id="trends"></div><div id="out"></div><div id="priv"></div></main>
 <script type="module">
-import {renderGroups,esc} from "./cards.mjs";
-const G=["Health","Environment","AI","Voice","Maps","Edge"];
-fetch("data.json?"+Date.now()).then(r=>r.json()).then(d=>{
- const n={};d.results.forEach(r=>n[r.status]=(n[r.status]||0)+1);
- document.getElementById("meta").textContent=`${n.ok||0} OK · ${n.warn||0} need attention · ${n.down||0} down · snapshot ${new Date(d.generatedAt).toLocaleString()} (refreshes about every 15 min)`;
- document.getElementById("out").innerHTML=renderGroups(d.results,G);
-}).catch(e=>document.getElementById("meta").textContent="Could not load data: "+e);
-
-// ---- health: automatic, from the Fitbit (Google Health) public feed ----
+import {renderGroups,esc,lineChart,ageLabel,statusOf} from "./cards.mjs";
+import {partitionCards,counts,states,instant,normalizeTimedRows,uniqueCards,finite} from "./monitor-contract.mjs";
+const G=["Health","Environment","AI","Voice","Maps","Edge","Personal","Fleet","Code","Hosting"];
 const FEED="https://raw.githubusercontent.com/Parris-Tech-Services/DadlanControlCentre/data/fitbit/latest.json";
-const hm=m=>m==null?"–":`${Math.floor(m/60)}h ${Math.round(m%60)}m`;
-const spark=(v,w=120,h=28)=>{const x=v.filter(n=>n!=null);if(x.length<2)return"";const lo=Math.min(...x),hi=Math.max(...x),r=hi-lo||1;
- const pts=v.map((n,i)=>n==null?null:`${(i/(v.length-1)*w).toFixed(1)},${(h-2-((n-lo)/r)*(h-4)).toFixed(1)}`).filter(Boolean).join(" ");
- return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true"><polyline fill="none" stroke="var(--bar)" stroke-width="1.5" points="${pts}"/></svg>`};
-fetch(FEED+"?"+Date.now()).then(r=>r.json()).then(f=>{
- const days=f.days.slice().sort((a,b)=>a.date<b.date?-1:1),last7=days.slice(-7);
- const done=days.filter(d=>d.sleep_minutes!=null).slice(-1)[0]||{};
- const avg=k=>{const v=last7.map(d=>d[k]).filter(n=>n!=null);return v.length?v.reduce((a,b)=>a+b,0)/v.length:null};
- const latest=k=>{for(let i=days.length-1;i>=0;i--)if(days[i][k]!=null)return days[i][k];return null};
- const row=(l,v,k)=>`<div class="row"><span>${l}</span><span>${v} ${k?spark(last7.map(d=>d[k])):""}</span></div>`;
- const t=days[days.length-1]||{};
- const ageH=(Date.now()-new Date(f.published_at_utc))/36e5;
- document.getElementById("hl").innerHTML=
-  row("Last sleep ("+(done.date||"–")+")",hm(done.sleep_minutes),"sleep_minutes")+
-  row("Sleep, 7-day avg",hm(avg("sleep_minutes")))+
-  row("Steps today",t.steps!=null?Math.round(t.steps).toLocaleString():"–","steps")+
-  row("Resting heart rate",latest("resting_hr_bpm")!=null?Math.round(latest("resting_hr_bpm"))+" bpm":"–","resting_hr_bpm")+
-  row("HRV (RMSSD)",latest("hrv_rmssd_ms")!=null?Math.round(latest("hrv_rmssd_ms"))+" ms":"–","hrv_rmssd_ms")+
-  row("Blood oxygen",latest("spo2_percent")!=null?latest("spo2_percent").toFixed(1)+"%":"–","spo2_percent")+
-  `<div class="sub" style="margin-top:8px;font-size:12px">Automatic from your Fitbit feed, updated ${new Date(f.published_at_utc).toLocaleString()}${ageH>6?" — feed looks stale (is the Mac sync running?)":""}. Water isn’t tracked by Fitbit.</div>`;
-}).catch(e=>document.getElementById("hl").textContent="Could not load health feed: "+e);
-
+const fmt=new Intl.DateTimeFormat("en-AU",{timeZone:"Australia/Sydney",dateStyle:"medium",timeStyle:"short"});
+const dayFmt=new Intl.DateTimeFormat("en-CA",{timeZone:"Australia/Sydney",year:"numeric",month:"2-digit",day:"2-digit"});
+const byId=id=>document.getElementById(id);
+const showDate=v=>Number.isFinite(instant(v))?fmt.format(instant(v))+" Sydney":"Not reported";
+const read=async url=>{const r=await fetch(url+"?"+Date.now(),{cache:"no-store",signal:AbortSignal.timeout(15000)});if(!r.ok)throw Error("HTTP "+r.status);return r.json();};
+let publicCards=[],privateCards=[],enc=null,unlocked=false,revision=0,busy=false,lastCheck=0,nextCheck=0,publication=null,notice="",publicFailed=false,privateFailed=false,healthFailed=false,historyFailed=false;
+let healthData=null,historyData=null;
+const INTERVAL=120000;
+const scope=()=>partitionCards(publicCards,unlocked?privateCards:[]);
+const groupOrder=rows=>[...new Set([...G,...rows.map(r=>r.group)])];
+function groupLinks(rows,prefix){return groupOrder(rows).filter(g=>rows.some(r=>r.group===g&&r.id!=="dashboards")).map(g=>'<a href="#'+prefix+'group-'+esc(encodeURIComponent(g))+'">'+esc(g)+'</a>').join("");}
+function attentionText(c,state){if(state==="down")return "Check source availability and configuration. "+c.summary;if(state==="unavailable")return "Check the connected-account sync; no verified data available.";if(state==="stale")return "Check the source sync. Last successful reading is old. "+ageLabel(c);if(state==="delayed")return "Refresh delayed; check the scheduled collector. "+ageLabel(c);if(state==="unconfigured")return "Connection not configured. "+c.summary;if(state==="unknown")return "Source state could not be established.";return c.summary||"Review source details.";}
+function renderOverview(){
+ const {pub,priv}=scope(),rows=[...pub,...priv],n=counts(rows),privateN=counts(priv),pubN=counts(pub);
+ const order=["down","unavailable","stale","delayed","warn","unknown","unconfigured","protected","disabled","ok"];
+ const attention=rows.filter(c=>!["ok","disabled","protected"].includes(statusOf(c))).sort((a,b)=>order.indexOf(statusOf(a))-order.indexOf(statusOf(b)));
+ const estate=priv.find(c=>c.id==="dashboards"),check=estate?.checks;
+ const checked=check&&["total","reachable","protected","failed","unknown"].every(k=>Number.isSafeInteger(check[k])&&check[k]>=0)&&check.reachable+check.protected+check.failed+check.unknown===check.total;
+ const unavailable=[publicFailed?"Public snapshot":null,privateFailed?"Private snapshot":null,healthFailed?"Fitbit feed":null,historyFailed?"Public history":null].filter(Boolean);
+ const totals=order.filter(k=>n[k]>0||["down","warn","stale","unavailable","ok"].includes(k)).map(k=>'<div class="kpi"><span>'+states[k]+'</span><strong>'+n[k]+'</strong></div>').join("");
+ const items=attention.map(c=>{const st=statusOf(c);return '<li><div><strong>'+esc(c.name)+'</strong><p>'+esc(attentionText(c,st))+'</p></div><a href="#'+(c.id==="dashboards"?"estate-evidence":"card-"+esc(encodeURIComponent(c.id)))+'">Details</a></li>';}).join("");
+ const estateRows=checked?'<p class="overview-note"><strong>Website checks (separate from card counts):</strong> '+check.total+' unique targets · '+check.reachable+' reachable · '+check.protected+' protected · '+check.failed+' failed · '+check.unknown+' unverified. Protected is not failed. <a href="#estate-evidence">Evidence</a></p>':"";
+ const privateScope=unlocked?"Public + unlocked private":"Public only · private locked";
+ byId("overview-content").innerHTML='<p class="overview-scope">'+privateScope+'</p><p class="sub overview-note">'+pub.length+' public cards'+(unlocked?' · '+priv.length+' additional private cards (duplicate service IDs counted once)':' · private checks not included')+'</p><div class="overview-counts">'+totals+'</div>'+estateRows+(unavailable.length?'<p class="overview-note" role="status">Refresh unavailable: '+esc(unavailable.join(", "))+' · previous readings, if shown, are not new.</p>':'')+'<h3>Needs attention ('+attention.length+')</h3>'+(items?'<ul class="attention-list">'+items+'</ul>':'<p class="sub">'+(rows.length?"No attention items in this scope.":"Waiting for verified snapshot.")+'</p>')+'<nav class="nav-links" aria-label="Monitoring groups">'+groupLinks(pub,"public-")+ (unlocked?groupLinks(priv,"private-"):'<a href="#priv">Unlock private monitoring</a>')+(estate?'<a href="#estate-evidence">Estate evidence</a>':'')+'</nav>';
+ byId("meta").textContent="Snapshot published: "+showDate(publication)+(Number.isFinite(instant(publication))&&Date.now()-instant(publication)>35*60000?" · publication overdue":"");
+ byId("refresh-status").textContent=(busy?"Checking sources…":lastCheck?"Last checked "+fmt.format(lastCheck)+" Sydney · next check in "+Math.max(0,Math.ceil((nextCheck-Date.now())/1000))+" s":"Loading sources…")+(notice?" · "+notice:"");
+ for(const c of rows){const el=byId("card-"+encodeURIComponent(c.id));if(!el)continue;const st=statusOf(c);el.dataset.status=st;const label=el.querySelector(".card-heading .st");if(label)label.innerHTML='<span class="dot '+st+'" aria-hidden="true"></span>'+states[st];const age=el.querySelector("[data-age]");if(age)age.textContent=ageLabel(c);}
+}
+function renderGroupScope(rows,prefix){return renderGroups(rows,groupOrder(rows)).replaceAll('id="group-', 'id="'+prefix+'group-');}
+function renderPublic(){byId("out").innerHTML=renderGroupScope(scope().pub,"public-");}
+function renderHealth(){
+ const el=byId("hl");if(!healthData){el.textContent="Fitbit readings unavailable.";return;}
+ const f=healthData,days=(Array.isArray(f.days)?f.days:[]).filter(d=>d&&typeof d.date==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(d.date)).sort((a,b)=>a.date.localeCompare(b.date)),today=dayFmt.format(new Date()),lastDate=days.at(-1)?.date;
+ const cutoff=lastDate?Date.parse(lastDate+"T00:00:00Z")-6*86400000:0,last7=days.filter(d=>Date.parse(d.date+"T00:00:00Z")>=cutoff);
+ const defs=[["sleep_minutes","Sleep","h",v=>v/60,0,1440],["steps","Steps","steps",v=>v,0,1000000],["resting_hr_bpm","Resting heart rate","bpm",v=>v,1,300],["hrv_rmssd_ms","HRV (RMSSD)","ms",v=>v,0,10000],["spo2_percent","Blood oxygen","%",v=>v,0,100]];
+ const cards=defs.map(([key,label,unit,convert,min,max])=>{
+  const values=days.filter(d=>finite(d[key])&&d[key]>=min&&d[key]<=max),latest=values.at(-1),v=latest?convert(latest[key]):null;
+  const series=normalizeTimedRows(last7.map(d=>({date:d.date,n:finite(d[key])&&d[key]>=min&&d[key]<=max?convert(d[key]):null})),"n",unit,"daily",label+" · last 7 recorded calendar days","date");
+  return '<div class="card"><h3>'+esc(label+(key==="steps"&&latest?.date===today?" today":" · latest recorded"))+'</h3><div class="kpi"><strong>'+ (v===null?"Not available":esc(new Intl.NumberFormat("en-AU",{maximumFractionDigits:2}).format(v)+" "+unit))+'</strong><span>'+esc(latest?.date??"No measured date")+'</span></div>'+(series?lineChart(series):'<p class="sub">Insufficient recorded points for a chart.</p>')+'</div>';
+ }).join("");
+ const pub=instant(f.published_at_utc),stale=!Number.isFinite(pub)||Date.now()-pub>6*3600000;
+ el.innerHTML='<p class="sub">Existing public Fitbit feed · published '+esc(showDate(f.published_at_utc))+(stale?" · stale or unknown publication":"")+' · latest recorded day '+esc(lastDate??"none")+'. Missing dates and values are not zero.</p><div class="health-grid">'+cards+'</div><details class="card-details"><summary>Source details</summary><p>Google Health / Fitbit, DadLAN public feed. Source publication (UTC): '+esc(f.published_at_utc??"Not reported")+'. These are recorded values, not an overnight live waveform.</p></details>';
+}
+function renderHistory(){
+ const defs=[["temp_c","Outdoor temperature","°C"],["humidity","Outdoor humidity","% RH"],["aqi","Air quality","AQI"],["burrendong_pct","Burrendong dam","%"],["windamere_pct","Windamere dam","%"],["openrouter_left","OpenRouter credit","US$"],["fire_incidents","NSW major fire incidents","count"]];
+ const charts=defs.map(([key,label,unit])=>normalizeTimedRows(historyData?.points,key,unit,"sampled",label)).filter(Boolean);
+ byId("trends").innerHTML=charts.length?'<h2>Public history</h2><div class="grid">'+charts.map(s=>'<div class="card">'+lineChart(s)+'</div>').join("")+'</div>':'<p class="sub">Public history: no chartable recorded series.</p>';
+}
+async function refresh(){
+ if(busy)return;busy=true;byId("refresh").disabled=true;renderOverview();
+ const results=await Promise.allSettled([read("data.json"),read("private.json"),read(FEED),read("history.json")]);
+ const [p,q,h,g]=results;
+ publicFailed=p.status!=="fulfilled"||!Array.isArray(p.value?.results);if(!publicFailed){const changed=publication!==p.value.generatedAt||!publicCards.length;publication=p.value.generatedAt;publicCards=uniqueCards(p.value.results);if(changed){renderPublic();if(unlocked)renderPrivate();}}
+ privateFailed=q.status!=="fulfilled"||typeof q.value?.data!=="string";if(!privateFailed){const changed=enc&&enc.data!==q.value.data;enc=q.value;if(changed){revision++;if(unlocked){notice="New encrypted snapshot available; unlock again.";mountLock();}}}
+ healthFailed=h.status!=="fulfilled"||!Array.isArray(h.value?.days);if(!healthFailed){const changed=!healthData||healthData.published_at_utc!==h.value.published_at_utc;healthData=h.value;if(changed)renderHealth();}else if(!healthData)renderHealth();
+ historyFailed=g.status!=="fulfilled"||!Array.isArray(g.value?.points);if(!historyFailed){const changed=!historyData||JSON.stringify(historyData)!==JSON.stringify(g.value);historyData=g.value;if(changed)renderHistory();}
+ busy=false;lastCheck=Date.now();nextCheck=lastCheck+INTERVAL;byId("refresh").disabled=false;renderOverview();
+}
 // ---- Dashboard of dashboards (inside the encrypted panel): live check + link for every dashboard ----
 function hasDeployedLink(x){
  if(!x.url||x.live==="repo")return false;
@@ -94,11 +126,11 @@ function hasDeployedLink(x){
 }
 function renderDash(r){
  const d=r.find(x=>x.id==="dashboards");if(!d)return "";
- return "<h2>Dashboard of dashboards</h2><div class='sub' style='margin:-4px 0 10px'>"+esc(d.summary)+" · checked every 15 min</div><div class='card' style='margin-bottom:12px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px'><label style='display:flex;gap:8px;align-items:center;cursor:pointer;font-weight:600'><input id='dash-deployed-only' type='checkbox' checked> Hide entries without a deployed link</label><span id='dash-visible-count' class='sub' role='status' aria-live='polite'></span></div><div id='dash-filter-results'></div>";
+ return "<h2 id='estate-evidence'>Dashboard of dashboards</h2><div class='sub' style='margin:-4px 0 10px'>"+esc(d.summary)+" · checked every 15 min</div><div class='card' style='margin-bottom:12px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px'><label style='display:flex;gap:8px;align-items:center;cursor:pointer;font-weight:600'><input id='dash-deployed-only' type='checkbox' checked> Hide entries without a deployed link</label><span id='dash-visible-count' class='sub' role='status' aria-live='polite'></span></div><div id='dash-filter-results'></div>";
 }
 function dashboardCards(rows){
  const cats=[...new Set(rows.map(x=>x.cat))];
- const labels={up:"Reachable",locked:"Protected",down:"Failed",missing:"Missing",none:"No site",repo:"Repository"};
+ const labels={up:"Reachable",locked:"Protected",down:"Failed",missing:"Missing / inaccessible",none:"Unverified / no site",repo:"Repository only"};
  const link=(v,name)=>{try{const u=new URL(v);if(u.protocol!=="https:"||u.username||u.password)return esc(name);return '<a href="'+esc(u.href)+'" target="_blank" rel="noopener noreferrer">'+esc(name)+'</a>'}catch{return esc(name)}};
  if(!rows.length)return "<p class='sub'>No entries match this filter.</p>";
  return '<div class="grid">'+cats.map(c=>{const group=rows.filter(x=>x.cat===c);return '<details class="card dashboard-category"><summary><span>'+esc(c)+'</span><span class="st">'+group.length+' entries</span></summary>'+group.map(x=>'<div class="dashboard-entry"><strong>'+link(x.url,x.name)+'</strong> <span class="st">· '+esc(labels[x.live]??"Unknown")+'</span>'+(x.repoUrl&&x.repoUrl!==x.url?' · '+link(x.repoUrl,"code"):"")+'<p>'+esc(x.note)+'</p></div>').join("")+'</details>'}).join("")+'</div>';
@@ -135,18 +167,19 @@ const b64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 async function unlock(pw,enc){const km=await crypto.subtle.importKey("raw",new TextEncoder().encode(pw),"PBKDF2",false,["deriveKey"]);
  const key=await crypto.subtle.deriveKey({name:"PBKDF2",salt:b64(enc.salt),iterations:600000,hash:"SHA-256"},km,{name:"AES-GCM",length:256},false,["decrypt"]);
  return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:"AES-GCM",iv:b64(enc.iv)},key,b64(enc.data))))}
-fetch("private.json?"+Date.now()).then(r=>r.json()).then(enc=>{
- const el=document.getElementById("priv");
- function mountLock(){el.innerHTML=`<h2>Private monitoring (passcode)</h2><div class="card lock"><input id="pw" type="password" aria-label="Monitor passcode" placeholder="Passcode" autocomplete="current-password"> <button id="go">Unlock</button> <span class="sub" id="pm"></span></div>`;
- document.getElementById("go").onclick=async()=>{try{const r=await unlock(document.getElementById("pw").value,enc);
-  el.innerHTML='<div class="private-toolbar"><h2>Private monitoring</h2><button id="relock" type="button">Lock readings</button></div>'+renderGroups(r,["Personal","Fleet","Code","Hosting"])+renderDash(r);mountDashboardFilter(r);mountPrivateCameraLink(el);document.getElementById("relock").onclick=()=>mountLock();}
-  catch{const message=document.getElementById("pm");if(message)message.textContent="Could not unlock readings";else mountLock()}};}
- mountLock();}).catch(()=>{document.getElementById("priv").textContent="Private snapshot unavailable."});
-
-// ---- trends from history.json (hourly points kept by the snapshot job) ----
-fetch("history.json?"+Date.now()).then(r=>r.json()).then(h=>{const pts=h.points||[];if(pts.length<3)return;
- const defs=[["temp_c","Temperature °C"],["aqi","Air quality (US AQI)"],["burrendong_pct","Burrendong dam %"],["windamere_pct","Windamere dam %"],["openrouter_left","OpenRouter credit left $"]];
- const cards=defs.map(([k,l])=>{const v=pts.map(p=>p[k]);const x=v.filter(n=>n!=null);if(x.length<3)return"";const cur=x[x.length-1];
-  return `<div class="card"><div class="top"><span>${l}</span><span class="st">${cur}</span></div>${spark(v,240,40)}<div class="sub" style="font-size:12px">${x.length} readings, since ${new Date(pts[0].t).toLocaleDateString()}</div></div>`}).join("");
- if(cards)document.getElementById("trends").innerHTML='<h2>Trends</h2><div class="grid">'+cards+'</div>';}).catch(()=>{});
+function mountLock(){
+ unlocked=false;privateCards=[];revision++;
+ const el=byId("priv");el.innerHTML='<h2>Private monitoring (passcode)</h2><form class="card lock" id="unlock-form"><label for="pw">Monitor passcode</label> <input id="pw" type="password" autocomplete="current-password" required> <button id="go" type="submit">Unlock</button> <span class="sub" id="pm" role="status"></span></form>';
+ byId("unlock-form").onsubmit=async event=>{event.preventDefault();const token=++revision,encrypted=enc,pw=byId("pw").value;byId("pw").value="";byId("go").disabled=true;
+ try{if(!encrypted)throw Error();const r=await unlock(pw,encrypted);if(token!==revision)return;if(!Array.isArray(r))throw Error();privateCards=uniqueCards(r);unlocked=true;notice="";renderPrivate();renderOverview();}
+ catch{if(token===revision&&byId("pm")){byId("pm").textContent="Could not unlock the current snapshot. Check passcode or refresh.";byId("go").disabled=false;}}
+ };renderOverview();
+}
+function renderPrivate(){
+ const el=byId("priv"),rows=scope().priv;el.innerHTML='<div class="private-toolbar"><h2>Private monitoring</h2><button id="relock" type="button">Lock readings</button></div>'+renderGroupScope(rows.filter(c=>c.id!=="dashboards"),"private-")+renderDash(rows);mountDashboardFilter(rows);mountPrivateCameraLink(el);byId("relock").onclick=()=>{notice="Private readings locked.";mountLock();};
+}
+mountLock();byId("refresh").onclick=refresh;
+refresh();
+setInterval(()=>{if(document.visibilityState==="visible"){renderOverview();if(Date.now()>=nextCheck&&!busy)refresh();}},15000);
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&Date.now()>=nextCheck&&!busy)refresh();});
 </script></body></html>

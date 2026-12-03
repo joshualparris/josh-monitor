@@ -11,6 +11,9 @@ export interface Metric {
   value: string | number;
   /** optional 0-100 for a progress bar */
   pct?: number;
+  numeric?: number;
+  series?: {label:string;unit:string;kind:string;points:{at:number;n:number|null}[]};
+  parts?: {label:string;value:number}[];
 }
 
 export interface ProbeResult {
@@ -22,6 +25,11 @@ export interface ProbeResult {
   metrics: Metric[];
   ms: number;
   error?: string;
+  state?: string;
+  observedAt?: string;
+  collectedAt?: string;
+  sourcePublishedAt?: string;
+  freshForMs?: number;
 }
 
 const TIMEOUT_MS = 12_000;
@@ -47,7 +55,7 @@ async function run(meta: Meta, envNames: string[], fn: () => Promise<Omit<ProbeR
   }
   try {
     const out = await fn();
-    return { ...meta, ...out, ms: Date.now() - t0 };
+    return { ...meta, ...out, collectedAt: new Date().toISOString(), ms: Date.now() - t0 };
   } catch (e) {
     const err = e instanceof Error ? e.message : String(e);
     return { ...meta, status: "down", summary: "Unreachable", metrics: [], error: err, ms: Date.now() - t0 };
@@ -136,10 +144,10 @@ export function weather() {
       status: hot ? "warn" : "ok",
       summary: `${c.temperature_2m}°C (feels ${c.apparent_temperature}°C)`,
       metrics: [
-        { label: "Temperature", value: `${c.temperature_2m}°C` },
+        { label: "Temperature", value: `${c.temperature_2m}°C`, numeric: c.temperature_2m },
         { label: "Feels like", value: `${c.apparent_temperature}°C` },
         { label: "Today high / low", value: `${max}° / ${body.daily?.temperature_2m_min?.[0]}°` },
-        { label: "Humidity", value: `${c.relative_humidity_2m}%`, pct: c.relative_humidity_2m },
+        { label: "Humidity", value: `${c.relative_humidity_2m}%`, numeric: c.relative_humidity_2m, pct: c.relative_humidity_2m },
         { label: "UV index", value: c.uv_index },
         { label: "Wind", value: `${c.wind_speed_10m} km/h` },
       ],
@@ -182,7 +190,7 @@ export function waterNsw() {
     const metrics = rows.map((r) => ({
       label: r.name,
       value: r.pct != null ? `${r.pct.toFixed(1)}%` : "n/a",
-      pct: r.pct,
+      pct: r.pct, numeric: r.pct,
     }));
     const okCount = rows.filter((r) => r.ok).length;
     const low = rows.some((r) => r.pct != null && r.pct < 30);
@@ -211,7 +219,7 @@ export function openRouter() {
       metrics: [
         { label: "Credits", value: `$${total.toFixed(2)}` },
         { label: "Used", value: `$${used.toFixed(2)}`, pct: total ? (used / total) * 100 : 0 },
-        { label: "Remaining", value: `$${left.toFixed(2)}` },
+        { label: "Remaining", value: `${left.toFixed(2)}`, numeric: left },
       ],
     };
   });
@@ -420,11 +428,13 @@ export function healthPipeline() {
     const { res, body } = await getJson("https://raw.githubusercontent.com/Parris-Tech-Services/DadlanControlCentre/data/fitbit/latest.json");
     if (!res.ok) return bad(res.status, "Feed");
     const ageH = (Date.now() - new Date(body.published_at_utc).getTime()) / 36e5;
+    if(!Number.isFinite(ageH)||ageH< -0.1)return {status:"warn" as Status,state:"unknown",summary:"Feed publication timestamp unavailable",metrics:[]};
     const days: any[] = body.days ?? [];
     const lastSleep = [...days].reverse().find((d) => d.sleep_minutes != null);
     const errs = Object.keys(body.errors ?? {}).length;
     return {
       status: (ageH > 24 ? "down" : ageH > 6 ? "warn" : "ok") as Status,
+      state: ageH>6?"stale":"ok",sourcePublishedAt:body.published_at_utc,
       summary: ageH > 6 ? `Stale: last sync ${ageH.toFixed(0)} h ago (reconnect Google?)` : `Synced ${ageH.toFixed(1)} h ago`,
       metrics: [
         { label: "Feed age", value: `${ageH.toFixed(1)} h` },
@@ -746,7 +756,7 @@ export function adzuna() {
 const HIDDEN = new Set(["deepseek", "streetview", "strava", "spotify"]);
 
 export async function runAll(): Promise<ProbeResult[]> {
-  return (await runAllProbes()).filter((r) => !HIDDEN.has(r.id));
+  return (await runAllProbes()).map(r=>HIDDEN.has(r.id)?{id:r.id,name:r.name,group:r.group,status:"unconfigured",state:"disabled",summary:"Monitoring intentionally disabled",metrics:[],ms:0}:r);
 }
 
 async function runAllProbes(): Promise<ProbeResult[]> {

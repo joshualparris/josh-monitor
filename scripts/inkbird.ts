@@ -30,11 +30,11 @@ export function parseInkbird(payload:unknown,now=Date.now()):Result {
     const series=valid.map(row=>({at:stamp(row.hour_utc),m:record(row[field])})).filter(({m})=>number(m.min,min,max)&&number(m.max,min,max)&&number(m.mean,min,max)&&Number(m.min)<=Number(m.mean)&&Number(m.mean)<=Number(m.max)).sort((a,b)=>a.at-b.at);
     if(series.length){
       metrics.push({label:label+" observed min / max (last 24 h, hourly bins)",value:fixed(Math.min(...series.map(x=>Number(x.m.min))))+" / "+fixed(Math.max(...series.map(x=>Number(x.m.max))))+" "+unit});
-      metrics.push({label:label+" hourly means (UTC)",value:series.map(x=>new Date(x.at).toISOString().slice(0,16)+" "+fixed(Number(x.m.mean))).join(" · ")});
+      metrics.push({label:label+" hourly means (UTC)",value:series.map(x=>new Date(x.at).toISOString().slice(0,16)+" "+fixed(Number(x.m.mean))).join(" · "),series:{label:label+" · hourly average",unit,kind:"hourly",points:[...new Map(series.map(x=>[x.at,{at:x.at,n:Number(x.m.mean)}])).values()]}});
     }
   }
   metrics.push(provenance);
-  return {...meta,status:stale?"warn":"ok",summary:fixed(t)+" °C · "+fixed(h)+"% RH"+(stale?" — stale ("+age+" min old)":" · measured "+age+" min ago"),metrics};
+  return {...meta,status:stale?"warn":"ok",state:stale?"stale":"ok",observedAt:new Date(observed).toISOString(),sourcePublishedAt:Number.isFinite(stamp(p.published_at_utc))?new Date(stamp(p.published_at_utc)).toISOString():undefined,collectedAt:new Date(now).toISOString(),freshForMs:900000,summary:fixed(t)+" °C · "+fixed(h)+"% RH"+(stale?" — stale ("+age+" min old)":" · measured "+age+" min ago"),metrics};
 }
 export async function inkbird():Promise<ProbeResult>{
   const start=Date.now();

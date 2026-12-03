@@ -1,7 +1,7 @@
 name: Dashboard readability browser checks
 on:
   push:
-    branches: [chatgpt/monitor-readability-2026-12-03]
+    branches: [chatgpt/monitor-readability-2026-12-03, chatgpt/monitor-p0-2026-12-03]
 permissions:
   contents: read
 jobs:

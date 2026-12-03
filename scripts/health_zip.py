@@ -56,8 +56,8 @@ cards.append({"id": "sleephist", "name": "Sleep history (Health Connect)", "grou
     "summary": f"Last 7 nights avg {sum(days[d] for d in last7)/len(last7):.1f} h; "
                + ("; ".join(f"Dec {k[:4]} {v:.1f} h" for k, v in dec) if dec else "no December yet"),
     "metrics": [
-        {"label": "Monthly average, last 12 months", "value": " · ".join(f"{k[2:]} {avg(k):.1f}" for k in recent)},
-        {"label": "Nights under 6 h (last 3 months)", "value": " · ".join(f"{k[2:]} {under6(k)}%" for k in recent[-3:])},
+        {"label": "Monthly average, last 12 months", "value": " · ".join(f"{k[2:]} {avg(k):.1f}" for k in recent), "series": {"label":"Monthly sleep average","unit":"h","kind":"monthly","points":[{"at":int(__import__("datetime").datetime.fromisoformat(k+"-01T00:00:00+00:00").timestamp()*1000),"n":round(avg(k),2)} for k in recent]}},
+        {"label": "Nights under 6 h (last 3 months)", "value": " · ".join(f"{k[2:]} {under6(k)}%" for k in recent[-3:]), "series":{"label":"Nights under 6 h","unit":"%","kind":"monthly","points":[{"at":int(__import__("datetime").datetime.fromisoformat(k+"-01T00:00:00+00:00").timestamp()*1000),"n":under6(k)} for k in recent[-3:]]}},
         {"label": "December averages", "value": "; ".join(f"{k[:4]}: {v:.1f} h" for k, v in dec) or "n/a"},
         {"label": "Nights on record", "value": len(days)},
         {"label": "Latest night in export", "value": f"{max(days).isoformat()} ({days[max(days)]:.1f} h)"}], "ms": 0})
