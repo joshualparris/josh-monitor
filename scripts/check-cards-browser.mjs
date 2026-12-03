@@ -21,6 +21,8 @@ try{
  await ink.locator(".card-details summary").click();
  for(const width of [1280,768,390,320]){await page.setViewportSize({width,height:900});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),"overflow at "+width);}
  await page.getByRole("button",{name:"Refresh now"}).click();await page.waitForFunction(()=>!document.getElementById("refresh").disabled);assert.ok(publicRequests>=2);assert.equal(await ink.count(),1);
+ enc={...enc,data:enc.data+"A"};await page.getByRole("button",{name:"Refresh now"}).click();await page.waitForFunction(()=>!document.getElementById("refresh").disabled);assert.equal(await ink.count(),0);assert.match(await page.locator("#refresh-status").innerText(),/unlock again/);assert.doesNotMatch(await page.locator("#overview-content").innerText(),/Unavailable connector/);
+ enc={...enc,data:enc.data.slice(0,-1)};await page.getByRole("button",{name:"Refresh now"}).click();await page.waitForFunction(()=>!document.getElementById("refresh").disabled);await page.getByLabel("Monitor passcode").fill(pw);await page.getByRole("button",{name:"Unlock",exact:true}).click();await ink.waitFor();
  await page.getByRole("button",{name:"Lock readings"}).click();assert.equal(await ink.count(),0);assert.doesNotMatch(await page.locator("#overview-content").innerText(),/Unavailable connector/);assert.deepEqual(errors,[]);
  console.log("Browser verified: private unlock/relock, two charts, disclosure, status and layout at 1280/768/390/320px.");
 }finally{await browser.close();}

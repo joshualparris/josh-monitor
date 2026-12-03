@@ -48,7 +48,7 @@ async function connectedAccountCards(): Promise<any[]> {
     add("elevenagents","ElevenLabs voice agents (owned)","Personal",[["agents","Owned agents"],["calls7d","Calls in last 7 days"]]);
     add("gmailTopics","Gmail activity (subject matches, 30 days)","Personal",[["receipts30d","Receipt, invoice or order-confirmation messages"],["delivery30d","Tracking, shipment or delivery messages"],["subscriptions30d","Subscription or renewal messages"]]);
     add("railwayDeployments","Railway services and recent deployments","Hosting",[["services","Services"],["environments","Environments"],["recentDeployments","Recent deployment records (up to 20)"],["recentSuccessful","Successful in returned deployment records"],["recentFailedOrCrashed","Failed or crashed in returned records"]]);
-    add("healthSync","HealthLens database and sync freshness","Personal",[["dailyRows","Daily summary rows"],["climateRows","Bedroom climate rows"],["reportRows","Private report rows"],["importRows","Health sync import rows"],["climateAgeHours","Climate age at reading (hours)"],["reportAgeHours","Report age at reading (hours)"]]);
+    add("healthSync","HealthLens database and sync freshness","Personal",[["dailyRows","Daily summary rows"],["climateRows","Climate rows (HealthLens)"],["reportRows","Private report rows"],["importRows","Health sync import rows"],["climateAgeHours","Climate age at reading (hours)"],["reportAgeHours","Report age at reading (hours)"]]);
     return cards;
 }
 
@@ -98,7 +98,7 @@ console.log("System workflow source IDs: "+(workflowCards.map(r=>r.id).join(", "
 priv.push(...all.filter(r=>["cloudflare","elevenlabs"].includes(r.id) && (r.status==="ok"||r.status==="warn") && r.metrics.length>0).map(short));
 console.log("Private connector source IDs: "+(connectedCards.map(r=>r.id).join(", ")||"none (missing or expired)"));
 const dash = await probeDashboards().catch(e => {console.warn("Canonical dashboard probes unavailable: "+String(e?.message??"unknown").slice(0,100));return null;});
-priv.push({id:"dashboards",group:"Dashboards",name:"Canonical estate monitoring",status:dash?"ok":"warn",summary:dash?.summary??"Canonical registry unavailable; no current results.",metrics:[],ms:0,generatedAt:dash?.generatedAt??new Date().toISOString(),dash:dash?.rows??[],checks:dash?.checks} as any);
+priv.push({id:"dashboards",group:"Dashboards",name:"Canonical estate monitoring",status:dash?"ok":"warn",state:dash?"ok":"unavailable",summary:dash?.summary??"Canonical registry unavailable; no current results.",metrics:[],ms:0,generatedAt:dash?.generatedAt??new Date().toISOString(),dash:dash?.rows??[],checks:dash?.checks,attentionTargets:dash?.attentionTargets} as any);
 if(dash)console.log(dash.summary);
 const publishedAt=new Date().toISOString();
 const pub=uniqueCards(all.filter(r=>publicIds.has(r.id)).map(short)).map(r=>({...r,publishedAt}));

@@ -753,18 +753,20 @@ export function adzuna() {
 }
 
 /** Cards that need a paid plan or are on hold. Probe code is kept; remove an id from here to bring it back. */
-const HIDDEN = new Set(["deepseek", "streetview", "strava", "spotify"]);
+
 
 export async function runAll(): Promise<ProbeResult[]> {
-  return (await runAllProbes()).map(r=>HIDDEN.has(r.id)?{id:r.id,name:r.name,group:r.group,status:"unconfigured",state:"disabled",summary:"Monitoring intentionally disabled",metrics:[],ms:0}:r);
+  return await runAllProbes();
 }
+
+const disabledProbe=(id:string,name:string,group:ProbeResult["group"]):Promise<ProbeResult>=>Promise.resolve({id,name,group,status:"unconfigured",state:"disabled",summary:"Monitoring intentionally disabled",metrics:[],ms:0});
 
 async function runAllProbes(): Promise<ProbeResult[]> {
   const [cards, feeds, ...rest] = await Promise.all([
     import("./profile_cards").then((m) => m.profileCards()),
     import("./repo_feeds").then((m) => m.repoFeeds()),
     import("./inkbird").then(m=>m.inkbird()),
-    action1(), github(), vercel(), strava(), withings(), spotify(), pocketSmith(), nightActivity(), adzuna(), healthPipeline(), bushfire(), airQuality(), weather(), waterNsw(), openRouter(), deepSeek(), groqPool(),
+    action1(), github(), vercel(), disabledProbe("strava","Strava (last 7 days)","Personal"), withings(), disabledProbe("spotify","Spotify (listening)","Personal"), pocketSmith(), nightActivity(), adzuna(), healthPipeline(), bushfire(), airQuality(), weather(), waterNsw(), openRouter(), deepSeek(), groqPool(),
     elevenLabs(), cartesia(), streetView(), mapillary(), cloudflare(),
   ]);
   return [...cards, ...feeds, ...rest];

@@ -13,6 +13,8 @@ jobs:
       - uses: actions/setup-node@v4
         with: {node-version: 22}
       - run: node --test scripts/cards.test.mjs
+      - run: npx -y tsx --test scripts/dashboards.test.ts scripts/inkbird.test.ts
+      - run: python3 -m py_compile scripts/health_zip.py
       - name: Chromium interaction and responsive layout
         run: |
           mkdir -p /tmp/monitor-ui-test
