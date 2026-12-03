@@ -30,7 +30,7 @@ const E_: E[] = [
   ["Health & wellbeing", "HealthLens", "https://health-lens-rust.vercel.app/", P + "HealthLens", null],
   ["Health & wellbeing", "JoshHealth", null, P + "JoshHealth", null],
   ["Health & wellbeing", "Earlier Sleep", null, null, GH + P + "JoshHealth/tree/main/earlier-sleep"],
-  ["Health & wellbeing", "Inkbird Bedroom Climate", null, null, GH + P + "DadlanControlCentre/tree/main/live/inkbird"],
+  ["Health & wellbeing", "Inkbird Bedroom Climate", "https://parris-tech-services.github.io/DadlanControlCentre/live/inkbird/", P + "DadlanControlCentre", null],
   ["Health & wellbeing", "JoshHealth HRV Dashboard", null, null, GH + P + "JoshHealth/blob/main/src/components/HrvDashboard.jsx"],
   ["Health & wellbeing", "JoshHealth Supabase Dashboard", null, null, GH + P + "JoshHealth/blob/main/src/components/SupabaseDashboard.jsx"],
   ["Health & wellbeing", "Health Data Manager", null, P + "Health-Data-Manager", null],
@@ -68,11 +68,11 @@ const E_: E[] = [
   ["Business & education", "WorkPlanner", null, P + "WorkPlanner", null],
   ["Business & education", "WorkApp", null, P + "WorkApp", null],
   ["Gaming & creative", "JoshRS Bot Fleet Dashboard", null, P + "JoshRS", null],
-  ["Gaming & creative", "Repository Town Driving Dashboard", null, null, GH + J + "JoshMemory"],
+  ["Gaming & creative", "Repository Town Driving Dashboard", "https://parris-tech-services.github.io/Repository-town/", J + "JoshMemory", null],
   ["Gaming & creative", "Campaign Copilot", null, P + "campaign-copilot", null],
   ["Gaming & creative", "Republic of Parristan Administration", "https://republic-of-parristan-gazette.joshualparris.chatgpt.site/administration", null, null],
   ["Gaming & creative", "Parristan Intranet", "https://parristan-intranet.joshualparris.chatgpt.site/", null, null],
-  ["Gaming & creative", "Alfie's D&D / RPG continuity / Crawler Ledger (historical)", null, null, null],
+  ["Gaming & creative", "Alfie's D&D / Three-Layer RPG continuity", "https://3layers-puce.vercel.app/", P + "alfie", null],
 ];
 
 // Private repos whose "homepage" setting points at a Pages address that does not exist (Pages needs a paid plan for private repos).
