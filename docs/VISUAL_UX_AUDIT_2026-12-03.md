@@ -95,17 +95,19 @@ JoshHub remains the canonical super app; Josh Monitor remains the monitoring pro
 
 ### P2 — quality, customisation and sustained monitoring (38–48)
 
+**Implementation status: 4 complete, 7 partial.** [Passing interaction tests](https://github.com/joshualparris/josh-monitor/actions/runs/47042264169); [versioned design specification](DESIGN_SPEC_V1.md). No owner-device or screen-reader certification implied.
+
 - [x] 38. Persist bounded private historical series under encryption with timestamps, retention and source IDs; separate public history allowlist, no new personal-data exposure.
-- [ ] 39. Compare prior equivalent intervals, show delta and sample coverage only if supported; configurable meaningful targets with source/meaning.
-- [ ] 40. Annotations for source outages/updates and chart gaps; correlations labelled descriptive, not causal.
-- [ ] 41. Searchable/sortable deployment evidence table with filters, pagination, direct links, check date and status explanation.
-- [ ] 42. Responsive testing across all card classes with realistic synthetic long texts, 320/390/768/1280/1920 widths, 200%/400% zoom, portrait/landscape.
-- [ ] 43. WCAG 2.2 AA review: 4.5:1 normal text, 3:1 large text/essential visual contrast where applicable, no colour-only status, 24 CSS px minimum target or spacing exception, keyboard, screen reader, reduced motion.
-- [ ] 44. Automated axe checks plus manual keyboard, NVDA/VoiceOver and touch testing; automated success alone is not conformance.
-- [ ] 45. Screenshot visual regression in light/dark, locked/unlocked, empty/stale/error; synthetic fixture only.
-- [ ] 46. Measure load/interaction responsiveness on older laptop and Android; lazy render offscreen charts, dispose listeners, limit datasets; locally bundle pinned dependencies, verify license notices and CSP.
-- [ ] 47. Task-based usability benchmark: locate critical issue within proposed 5 seconds, latest room reading within 10 seconds, compare a week of sleep within 30 seconds; repeat with owner, record completion/errors, adjust targets.
-- [ ] 48. Versioned design spec and regression gate; score again against the same rubric after real user review. No claim of 90/100 before evidence.
+- [x] 39. Compare prior equivalent intervals, show delta and sample coverage only if supported; configurable meaningful targets with source/meaning.
+- [x] 40. Annotations for source outages/updates and chart gaps; correlations labelled descriptive, not causal.
+- [x] 41. Searchable/sortable deployment evidence table with filters, pagination, direct links, check date and status explanation.
+- [ ] 42. Responsive testing across all card classes with realistic synthetic long texts, 320/390/768/1280/1920 widths, 200%/400% zoom, portrait/landscape. **Partial:** Synthetic interaction tests at 320/390/768/1280/1920 passed; extended landscape, zoom and broad fixture matrix requires final evidence.
+- [ ] 43. WCAG 2.2 AA review: 4.5:1 normal text, 3:1 large text/essential visual contrast where applicable, no colour-only status, 24 CSS px minimum target or spacing exception, keyboard, screen reader, reduced motion. **Partial:** Theme contrast token pairs checked, larger focus/touch controls, semantic table and status text added. Full WCAG review including screen reader remains outstanding.
+- [ ] 44. Automated axe checks plus manual keyboard, NVDA/VoiceOver and touch testing; automated success alone is not conformance. **Partial:** Automated axe runner, keyboard and emulated touch checks added; complete run and NVDA/VoiceOver manual testing remain outstanding.
+- [ ] 45. Screenshot visual regression in light/dark, locked/unlocked, empty/stale/error; synthetic fixture only. **Partial:** Synthetic screenshot capture and baseline comparison runner added; approved complete baseline and regression run remain outstanding.
+- [ ] 46. Measure load/interaction responsiveness on older laptop and Android; lazy render offscreen charts, dispose listeners, limit datasets; locally bundle pinned dependencies, verify license notices and CSP. **Partial:** Offscreen layout/paint deferral and bounded series; production charts use local code. Physical older laptop/Android performance and further profiling remain outstanding.
+- [ ] 47. Task-based usability benchmark: locate critical issue within proposed 5 seconds, latest room reading within 10 seconds, compare a week of sleep within 30 seconds; repeat with owner, record completion/errors, adjust targets. **Partial:** Automated task timing harness and owner review protocol added. Actual human timing and feedback remain outstanding.
+- [ ] 48. Versioned design spec and regression gate; score again against the same rubric after real user review. No claim of 90/100 before evidence. **Partial:** Versioned design spec and automated gate added. Owner review and evidence-based re-score remain outstanding.
 
 ## Software comparison (fit judgments, not measured benchmarks)
 
@@ -113,7 +115,7 @@ Apache ECharts — strongest candidate for Monitor interactive explorer: dataset
 
 ## Acceptance and next step
 
-First implement P0 with tests, then navigation/design tokens, then an ECharts prototype and typed series contract, then card-by-card domain redesign. Do not change unrelated data collectors or duplicate JoshHub registry. Document decisions and measure baseline before claiming improvement. The original baseline above remains a historical research checkpoint. P0 and navigation/design P1 record 22 of 24 complete. Analytical P1 records 9 of 13 complete. Including P2 item 38, the checklist has 32 of 48 complete, 6 partial, and 10 remaining unchecked P2 items. Partial requirements remain open until their stated gaps are resolved.
+First implement P0 with tests, then navigation/design tokens, then an ECharts prototype and typed series contract, then card-by-card domain redesign. Do not change unrelated data collectors or duplicate JoshHub registry. Document decisions and measure baseline before claiming improvement. The original baseline above remains a historical research checkpoint. P0 and navigation/design P1 record 22 of 24 complete. Analytical P1 records 9 of 13 complete. P2 records 4 of 11 complete; overall 35 of 48 complete and 13 partial. Partial requirements remain open until their stated gaps are resolved.
 
 
 ## Owner correction — 2026-12-03

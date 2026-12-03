@@ -1,0 +1,34 @@
+name: Monitor P2 quality gate
+on:
+  push:
+    branches: [chatgpt/monitor-quality-2026-12-03]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions: {contents: read}
+jobs:
+  quality:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 22}
+      - run: node --test scripts/*.test.mjs
+      - run: node scripts/build-site.mjs
+      - name: Synthetic quality checks (no production data)
+        run: |
+          mkdir -p /tmp/monitor-p2
+          npm install --prefix /tmp/monitor-p2 --no-audit --no-fund playwright@1.56.1 axe-core@4.11.1
+          /tmp/monitor-p2/node_modules/.bin/playwright install --with-deps chromium
+          cp scripts/check-quality-browser.mjs /tmp/monitor-p2/
+          python3 -m http.server 38767 --bind 127.0.0.1 --directory site >/tmp/monitor-p2-server.log 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          for i in $(seq 1 20); do curl -fsS http://127.0.0.1:38767/ >/dev/null && break; sleep 1; done
+          QUALITY_BASELINE="$PWD/docs/quality-screenshot-baseline.json" node /tmp/monitor-p2/check-quality-browser.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: synthetic-quality-evidence
+          path: /tmp/monitor-quality-results/
