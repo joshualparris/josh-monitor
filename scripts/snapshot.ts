@@ -93,6 +93,38 @@ async function systemWorkflowCards(): Promise<any[]> {
   return results.filter(Boolean);
 }
 
+// Local owner-operated collector is independent of the hourly cloud account writer.
+// A missing file or expired source produces no card, not a misleading zero.
+async function localSystemCards(): Promise<any[]> {
+ const token=process.env.MONITOR_GH_TOKEN;
+ if(!token)return [];
+ try {
+  const response=await fetch("https://api.github.com/repos/Parris-Tech-Services/JoshHub/contents/monitor-data/local-system-metrics.json?ref=monitor-connector-data",{headers:{authorization:"Bearer "+token,accept:"application/vnd.github.raw+json"},redirect:"error",signal:AbortSignal.timeout(12000)});
+  if(!response.ok)return [];
+  const body=await response.text();if(body.length>10000)return [];
+  const data=JSON.parse(body);if(data.schemaVersion!==1||!data.sources)return [];
+  const cards:any[]=[];
+  const add=(id:string,name:string,keys:[string,string][])=>{
+   const row=data.sources[id];
+   if(!row||typeof row.observedAt!=="string")return;
+   const age=Date.now()-Date.parse(row.observedAt);
+   if(!Number.isFinite(age)||age < -60000||age > 1800000)return;
+   if(!keys.every(([key])=>typeof row[key]==="number"&&Number.isFinite(row[key])&&row[key]>=0))return;
+   cards.push({id:"local-"+id,name,group:"Fleet",status:"ok",summary:"Local read-only observation; not permission to execute jobs or patches",generatedAt:row.observedAt,metrics:[...keys.map(([key,label])=>({label,value:row[key]})),{label:"Observed",value:row.observedAt}],ms:0});
+  };
+  add("forgegrid","ForgeGrid coordinator (local)",[["totalWorkers","Workers"],["onlineWorkers","Online"],["offlineWorkers","Offline"],["unknownWorkers","Unknown"]]);
+  add("autopatch","AutoPatch local checks",[["checks","Checks"],["pass","Passed"],["fail","Failed"],["unknown","Unknown"]]);
+  for(const card of cards){
+   const m=card.metrics;
+   if(card.id==="local-autopatch"&&m[2].value>0||card.id==="local-forgegrid"&&m[1].value===0)card.status="warn";
+  }
+  return cards;
+ }catch{return [];}
+}
+const localCards=await localSystemCards();
+priv.push(...localCards);
+console.log("Local system source IDs: "+(localCards.map(x=>x.id).join(", ")||"none (missing or expired)"));
+
 const connectedCards = await connectedAccountCards();
 priv.push(...connectedCards);
 const workflowCards = await systemWorkflowCards();
