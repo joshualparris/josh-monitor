@@ -27,9 +27,10 @@ import {estateLabels,estatePage,estateTable} from "./quality.mjs";
 import {endpointSeries} from "./endpoint-history.mjs";
 mountAnalytics(document,drawSeries);
 // WebKit zoom fallback: measure the actual layout box, not visual viewport or screen pixels.
-const updateLayout=()=>{const width=document.body.clientWidth;document.body.dataset.layout=width<=380?"narrow":width<=760?"compact":width<=1100?"medium":"wide";};
-if(typeof ResizeObserver!=="undefined")new ResizeObserver(updateLayout).observe(document.body);
-window.addEventListener("resize",updateLayout,{passive:true});updateLayout();
+const updateLayout=()=>{const width=document.body.clientWidth,layout=width<=380?"narrow":width<=760?"compact":width<=1100?"medium":"wide";if(document.body.dataset.layout!==layout)document.body.dataset.layout=layout;};
+let layoutFrame=0;const scheduleLayout=()=>{if(!layoutFrame)layoutFrame=requestAnimationFrame(()=>{layoutFrame=0;updateLayout();});};
+if(typeof ResizeObserver!=="undefined")new ResizeObserver(scheduleLayout).observe(document.body);
+window.addEventListener("resize",scheduleLayout,{passive:true});updateLayout();
 import {partitionCards,counts,states,instant,attentionModel,normalizeTimedRows,uniqueCards,finite,publicIds} from "./monitor-contract.mjs";
 import {sections,sectionOf,matchCard,cleanPrefs,defaultPrefs,sourceName,stateIcon} from "./presentation.mjs";
 import {selection,windowFor,shiftSelection,sydneyDate,sydneyHour,historicalView} from "./history-nav.mjs";
@@ -147,12 +148,12 @@ function mountLock(){
  unlocked=false;privateCards=[];revision++;clearPrivateUI();byId("overview-content").replaceChildren();
  const el=byId("priv");el.innerHTML='<h2>Private monitoring (passcode)</h2><form class="card lock" id="unlock-form"><label for="pw">Monitor passcode</label> <input id="pw" type="password" autocomplete="current-password" required> <button id="go" type="submit">Unlock</button> <span class="sub" id="pm" role="status"></span></form>';
  byId("unlock-form").onsubmit=async event=>{event.preventDefault();const token=++revision,encrypted=enc,pw=byId("pw").value;byId("pw").value="";byId("go").disabled=true;byId("pm").textContent="Unlocking…";byId("unlock-form").setAttribute("aria-busy","true");
- try{if(!encrypted)throw Error();const r=await unlock(pw,encrypted);if(token!==revision)return;if(!Array.isArray(r))throw Error();privateCards=uniqueCards(r);unlocked=true;notice="";renderPrivate();renderOverview();applyView();}
+ try{if(!encrypted)throw Error();const r=await unlock(pw,encrypted);if(token!==revision)return;if(!Array.isArray(r))throw Error();privateCards=uniqueCards(r);unlocked=true;notice="";renderPrivate();renderOverview();applyView();byId("relock")?.focus({preventScroll:true});}
  catch{if(token===revision&&byId("pm")){byId("pm").textContent="Could not unlock the current snapshot. Check passcode or refresh.";byId("go").disabled=false;byId("unlock-form").removeAttribute("aria-busy");}}
  };renderOverview();applyView();
 }
 function renderPrivate(){
- const el=byId("priv"),rows=scope().priv;el.innerHTML='<div class="private-toolbar"><h2>Private monitoring</h2><button id="relock" type="button">Lock readings</button></div>'+renderGroupScope(rows.filter(c=>c.id!=="dashboards"),"private-")+renderDash(rows);mountDashboardFilter(rows);mountPrivateCameraLink(el);byId("relock").onclick=()=>{notice="Private readings locked.";mountLock();};
+ const el=byId("priv"),rows=scope().priv;el.innerHTML='<div class="private-toolbar"><h2>Private monitoring</h2><button id="relock" type="button">Lock readings</button></div>'+renderGroupScope(rows.filter(c=>c.id!=="dashboards"),"private-")+renderDash(rows);mountDashboardFilter(rows);mountPrivateCameraLink(el);byId("relock").onclick=()=>{notice="Private readings locked.";mountLock();byId("pw")?.focus({preventScroll:true});};
 }
 
 let lastDeepLink=false;let prefs={...defaultPrefs},privatePins=new Set(),privateHidden=new Set(),currentView="overview",dialogTrigger=null;

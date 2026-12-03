@@ -54,7 +54,7 @@ function currentModel(el){
 }
 export function mountAnalytics(root,drawing){
  const deferred=new Set();let observer;
- const materialize=el=>{const area=el.querySelector("[data-chart-deferred]");if(!area||!el.isConnected)return;const s=currentModel(el);observer?.unobserve(el);deferred.delete(el);area.removeAttribute("data-chart-deferred");area.innerHTML=s&&validateSeries(s)?drawing(s):"<p>No trend for selected period.</p>";if(s)show(el,s,Number(el.querySelector("[data-chart-point]")?.value??s.points.length-1));};
+ const materialize=el=>{const area=el.querySelector("[data-chart-deferred]");if(!area||!el.isConnected)return;const s=currentModel(el),hadFocus=area.contains(document.activeElement);observer?.unobserve(el);deferred.delete(el);area.removeAttribute("data-chart-deferred");area.innerHTML=s&&validateSeries(s)?drawing(s):"<p>No trend for selected period.</p>";if(s)show(el,s,Number(el.querySelector("[data-chart-point]")?.value??s.points.length-1));if(hadFocus)el.querySelector(".chart-table summary")?.focus({preventScroll:true});};
  if(typeof IntersectionObserver!=="undefined")observer=new IntersectionObserver(entries=>{for(const e of entries)if(e.isIntersecting)materialize(e.target);},{rootMargin:"200px"});
  const show=(el,s,i,share=false)=>{
   if(!s||!s.points[i])return;
