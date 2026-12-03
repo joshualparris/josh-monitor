@@ -6,8 +6,12 @@ on:
       - scripts/audit-dashboard-sources.ts
       - .github/workflows/dashboard-source-audit.yml
   workflow_dispatch:
+  schedule:
+    # Three bounded continuation opportunities on 3 December UTC.
+    - cron: "17 2,3,4 3 12 *"
 permissions:
   contents: read
+  actions: read
 concurrency:
   group: dashboard-source-audit
   cancel-in-progress: false
@@ -22,6 +26,14 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: 22
+      - name: Recover the previous encrypted checkpoint
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          previous=$(gh run list --workflow dashboard-source-audit.yml --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty')
+          if [ -n "$previous" ]; then
+            gh run download "$previous" --name dashboard-source-audit-encrypted --dir previous
+          fi
       - name: Read-only branch inventory
         env:
           MONITOR_GH_TOKEN: ${{ secrets.MONITOR_GH_TOKEN }}

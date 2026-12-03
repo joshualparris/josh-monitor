@@ -1,7 +1,7 @@
 /* Read-only source evidence audit. Never download source contents or emit private paths in logs.
    Every accessible branch is enumerated; identical branch commits share a tree scan.
    Explicitly record rate-limit, request budget and truncated-tree gaps. */
-import { writeFileSync } from "node:fs";
+import { writeFileSync, readFileSync, existsSync } from "node:fs";
 import { webcrypto as crypto } from "node:crypto";
 import { loadCanonicalRegistry } from "./dashboards";
 
@@ -14,7 +14,25 @@ const budget = 3000;
 let requests = 0, limited = false;
 type Branch = { name: string; commit: { sha: string } };
 type Tree = { truncated?: boolean; tree?: {path:string;type:string}[] };
-type RepoReport = { repo: string; branchListingComplete:boolean; branches:number; trees:number; truncated:number; failed:number; findings: {branches:string[];sha:string;paths:string[]}[]; errors:string[] };
+type RepoReport = { repo: string; branchListingComplete:boolean; branches:number; trees:number; truncated:number; failed:number; findings: {branches:string[];sha:string;paths:string[]}[]; scanned?: {sha:string;paths:string[]}[]; errors:string[] };
+// Resume from the last encrypted audit, without re-reading completed repositories.
+const previousFile = "previous/dashboard-source-audit.enc.json";
+let prior = new Map<string,RepoReport>();
+let previousAttempts = 0;
+if (existsSync(previousFile)) {
+  const envelope = JSON.parse(readFileSync(previousFile,"utf8"));
+  const salt = Buffer.from(envelope.salt,"base64"), iv = Buffer.from(envelope.iv,"base64");
+  const material = await crypto.subtle.importKey("raw",new TextEncoder().encode(pass),"PBKDF2",false,["deriveKey"]);
+  const key = await crypto.subtle.deriveKey({name:"PBKDF2",salt,iterations:600000,hash:"SHA-256"},material,{name:"AES-GCM",length:256},false,["decrypt"]);
+  const decrypted = await crypto.subtle.decrypt({name:"AES-GCM",iv},key,Buffer.from(envelope.data,"base64"));
+  const old = JSON.parse(new TextDecoder().decode(decrypted));
+  if (!Array.isArray(old.reports) || old.reports.some((r:any)=>typeof r.repo!=="string" || !Array.isArray(r.findings) || !Array.isArray(r.errors))) throw new Error("Invalid previous audit");
+  const same = old.reports.length===repos.length && old.reports.every((r:any)=>repos.includes(r.repo));
+  if (same) {
+    prior = new Map(old.reports.map((r:RepoReport)=>[r.repo,r]));
+    previousAttempts=Number(old.summary?.attempt??1);
+  }
+}
 async function get(path:string) {
   if (limited || requests>=budget) throw new Error("Audit rate/budget limit");
   requests++;
@@ -28,7 +46,11 @@ async function get(path:string) {
 const sourceFile=(path:string)=>/\.(?:tsx?|jsx?|html?|py|kt|vue|svelte|ps1|swift|dart|go|rs|cs)$/i.test(path)&&/(?:dash.?board|mission.?control|control.?cent(?:re|er)|analytics|monitor|overview|status.?page|instrument.?panel)/i.test(path)&&!/(^|\/)(node_modules|vendor|\.git|dist|build|coverage|\.next|venv|__pycache__)(\/|$)|(?:\.test|\.spec)\./i.test(path);
 const reports:RepoReport[]=new Array(repos.length);let cursor=0;
 async function scan(repo:string):Promise<RepoReport>{
-  const out:RepoReport={repo,branchListingComplete:false,branches:0,trees:0,truncated:0,failed:0,findings:[],errors:[]};
+  const previous=prior.get(repo);
+  if (previous && (previousAttempts>=4 || (previous.branchListingComplete && previous.failed===0 && previous.truncated===0) || previous.errors.some(e=>e==="Branch list: HTTP 404"))) return previous;
+  if (limited && previous) return previous;
+  const out:RepoReport={repo,branchListingComplete:false,branches:0,trees:0,truncated:0,failed:0,findings:[],scanned:[],errors:[]};
+  const cached = new Map((previous?.scanned??(previous?.truncated===0?previous.findings:[])??[]).map(f=>[f.sha,f.paths]));
   const refs=new Map<string,string[]>();
   try {
     for(let page=1;page<=30;page++){
@@ -41,17 +63,23 @@ async function scan(repo:string):Promise<RepoReport>{
   }catch(e:any){out.errors.push("Branch list: "+String(e.message).slice(0,80));}
   for(const [sha,names] of refs){
     try{
-      const tree:Tree=await get(repo+"/git/trees/"+sha+"?recursive=1");
-      if(!Array.isArray(tree.tree))throw new Error("Invalid tree");
-      out.trees++;if(tree.truncated)out.truncated++;
-      const paths=tree.tree.filter(x=>x.type==="blob"&&sourceFile(x.path)).map(x=>x.path);
+      let paths=cached.get(sha);
+      if(paths){out.trees++;out.scanned!.push({sha,paths});}
+      else {
+        const tree:Tree=await get(repo+"/git/trees/"+sha+"?recursive=1");
+        if(!Array.isArray(tree.tree))throw new Error("Invalid tree");
+        out.trees++;if(tree.truncated)out.truncated++;
+        paths=tree.tree.filter(x=>x.type==="blob"&&sourceFile(x.path)).map(x=>x.path);
+        if(!tree.truncated)out.scanned!.push({sha,paths});
+      }
       if(paths.length)out.findings.push({branches:names,sha,paths});
     }catch(e:any){out.failed++;if(out.errors.length<12)out.errors.push("Tree: "+String(e.message).slice(0,80));}
   }
+  if(previous && !out.branchListingComplete && out.trees < previous.trees) return previous;
   return out;
 }
 await Promise.all(Array.from({length:6},async()=>{for(;;){const i=cursor++;if(i>=repos.length)return;reports[i]=await scan(repos[i]);}}));
-const summary={registryRevision:revision,generatedAt:new Date().toISOString(),registryProjects:projects.length,uniqueRepositories:repos.length,branchListingsComplete:reports.filter(x=>x.branchListingComplete).length,branchesEnumerated:reports.reduce((n,x)=>n+x.branches,0),distinctTreesRead:reports.reduce((n,x)=>n+x.trees,0),truncatedTrees:reports.reduce((n,x)=>n+x.truncated,0),failedTrees:reports.reduce((n,x)=>n+x.failed,0),repositoriesWithCandidates:reports.filter(x=>x.findings.length>0).length,candidatePathOccurrences:reports.reduce((n,x)=>n+x.findings.reduce((m,f)=>m+f.paths.length,0),0),requestCount:requests,budget,rateOrBudgetLimited:limited||requests>=budget};
+const summary={attempt:Math.min(4,previousAttempts+1),repositoriesFullyScanned:reports.filter(x=>x.branchListingComplete&&x.failed===0&&x.truncated===0).length,registryRevision:revision,generatedAt:new Date().toISOString(),registryProjects:projects.length,uniqueRepositories:repos.length,branchListingsComplete:reports.filter(x=>x.branchListingComplete).length,branchesEnumerated:reports.reduce((n,x)=>n+x.branches,0),distinctTreesRead:reports.reduce((n,x)=>n+x.trees,0),truncatedTrees:reports.reduce((n,x)=>n+x.truncated,0),failedTrees:reports.reduce((n,x)=>n+x.failed,0),repositoriesWithCandidates:reports.filter(x=>x.findings.length>0).length,candidatePathOccurrences:reports.reduce((n,x)=>n+x.findings.reduce((m,f)=>m+f.paths.length,0),0),requestCount:requests,budget,rateOrBudgetLimited:limited||requests>=budget};
 const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12));
 const material=await crypto.subtle.importKey("raw",new TextEncoder().encode(pass),"PBKDF2",false,["deriveKey"]);
 const key=await crypto.subtle.deriveKey({name:"PBKDF2",salt,iterations:600000,hash:"SHA-256"},material,{name:"AES-GCM",length:256},false,["encrypt"]);
