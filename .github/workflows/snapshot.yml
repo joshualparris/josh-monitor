@@ -25,6 +25,7 @@ jobs:
       MONITOR_PASSCODE: ${{ secrets.MONITOR_PASSCODE }}
       ADZUNA_APP_ID: ${{ secrets.ADZUNA_APP_ID }}
       ADZUNA_APP_KEY: ${{ secrets.ADZUNA_APP_KEY }}
+      MONITOR_AUTO_JSON: ${{ secrets.MONITOR_AUTO_JSON }}
       MONITOR_EXTRA_JSON: ${{ secrets.MONITOR_EXTRA_JSON }}
       MONITOR_GH_TOKEN: ${{ secrets.MONITOR_GH_TOKEN }}
       MONITOR_VERCEL_TOKEN: ${{ secrets.MONITOR_VERCEL_TOKEN }}

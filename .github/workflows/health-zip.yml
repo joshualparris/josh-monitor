@@ -1,0 +1,26 @@
+name: health-zip
+# Daily: download the link-shared Health Connect zip from Drive, compute the Body and Sleep-history cards,
+# and store them in the MONITOR_AUTO_JSON secret (shown encrypted in the private panel).
+on:
+  schedule: [{cron: "40 18 * * *"}]   # ~05:40 Sydney, after the daily sync
+  workflow_dispatch:
+permissions: {contents: read}
+env:
+  FILE_ID: 18osnmfXVkygdk8-7Q4P2cD1fdyQifpef
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download export
+        run: |
+          curl -sL -o hc.zip "https://drive.usercontent.google.com/download?id=$FILE_ID&export=download&confirm=t"
+          size=$(stat -c %s hc.zip); echo "zip bytes: $size"
+          [ "$size" -gt 50000000 ] || { echo "download too small (quota or access problem)"; exit 1; }
+          unzip -q -o hc.zip health_connect_export.db
+      - name: Build cards
+        run: python3 scripts/health_zip.py health_connect_export.db > auto.json && python3 -c 'import json;d=json.load(open("auto.json"));print([c["id"] for c in d["cards"]])'
+      - name: Store cards
+        env:
+          GH_TOKEN: ${{ secrets.MONITOR_GH_TOKEN }}
+        run: gh secret set MONITOR_AUTO_JSON --repo "$GITHUB_REPOSITORY" < auto.json

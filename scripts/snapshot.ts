@@ -8,6 +8,11 @@ const short = (r: (typeof all)[number]) => ({ ...r, error: r.error ? r.error.sli
 // Cards pulled by hand through the browser or chat (snapshots), kept in a repo secret, shown in the private panel.
 let extra: any[] = [];
 try { extra = JSON.parse(process.env.MONITOR_EXTRA_JSON || "{}").cards ?? []; } catch { console.warn("MONITOR_EXTRA_JSON invalid"); }
+// Cards computed daily from the Drive health zip take priority over hand-made ones with the same id.
+let auto: any[] = [];
+try { auto = JSON.parse(process.env.MONITOR_AUTO_JSON || "{}").cards ?? []; } catch { console.warn("MONITOR_AUTO_JSON invalid"); }
+const autoIds = new Set(auto.map((c: any) => c.id));
+extra = [...auto, ...extra.filter((c: any) => !autoIds.has(c.id))];
 const priv = [...extra, ...all.filter((r) => ["Fleet", "Code", "Hosting", "Personal"].includes(r.group)).map(short)];
 const pub = all.filter((r) => !["Fleet", "Code", "Hosting", "Personal"].includes(r.group)).map(short);
 writeFileSync("site/data.json", JSON.stringify({ generatedAt: new Date().toISOString(), results: pub }, null, 1));

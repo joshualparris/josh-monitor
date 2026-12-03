@@ -517,9 +517,20 @@ export function withings() {
       body: new URLSearchParams({ action: "getsummary", startdateymd: ymd(new Date(Date.now() - 14 * 864e5)), enddateymd: ymd(new Date()), data_fields: "total_sleep_time,sleep_score,hr_average,hr_min,rr_average,breathing_disturbances_intensity,durationtosleep,wakeupcount" }),
     });
     if (!res.ok || body.status !== 0) return bad(res.status, `Sleep (status ${body.status}${body.status === 403 || body.status === 401 ? ", scope?" : ""})`);
-    const series: any[] = [...(body.body?.series ?? [])].sort((x: any, y: any) => (x.date < y.date ? -1 : 1));
-    if (!series.length) return { status: "warn" as Status, summary: "Mat has not synced in 14 days", metrics: [{ label: "Last night", value: "no data" }] };
-    const last = series[series.length - 1];
+    const raw: any[] = [...(body.body?.series ?? [])];
+    if (!raw.length) return { status: "warn" as Status, summary: "Mat has not synced in 14 days", metrics: [{ label: "Last night", value: "no data" }] };
+    // Withings logs one record per sleep segment, so add the segments up for each night.
+    const nights = new Map<string, { total: number; segs: number; best: any }>();
+    for (const r of raw) {
+      const n = nights.get(r.date) ?? { total: 0, segs: 0, best: null };
+      const t = r.data?.total_sleep_time ?? 0;
+      n.total += t; n.segs += 1;
+      if (!n.best || t > (n.best.data?.total_sleep_time ?? 0)) n.best = r;
+      nights.set(r.date, n);
+    }
+    const dates = [...nights.keys()].sort();
+    const series = dates.map((dte) => ({ date: dte, data: { ...(nights.get(dte)!.best.data ?? {}), total_sleep_time: nights.get(dte)!.total }, segs: nights.get(dte)!.segs }));
+    const last: any = series[series.length - 1];
     const d = last.data ?? {};
     const hm = (sec?: number) => (sec == null ? "n/a" : `${Math.floor(sec / 3600)}h ${String(Math.round((sec % 3600) / 60)).padStart(2, "0")}m`);
     const avg = (f: string) => { const v = series.map((x) => x.data?.[f]).filter((n) => typeof n === "number"); return v.length ? v.reduce((p, n) => p + n, 0) / v.length : undefined; };
@@ -536,6 +547,7 @@ export function withings() {
         { label: "Time to fall asleep", value: d.durationtosleep != null ? `${Math.round(d.durationtosleep / 60)} min` : "n/a" },
         { label: "14-night avg sleep", value: hm(avg("total_sleep_time")) },
         { label: "Nights in last 14 days", value: series.length },
+        { label: "Sleep segments last night", value: last.segs },
       ],
     };
   });
