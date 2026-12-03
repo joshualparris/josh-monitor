@@ -58,6 +58,12 @@ function partFigure(label,parts,total,note=""){
  if(!validatePartition(total,parts))return "";
  return '<figure class="compare-chart"><figcaption>'+esc(label)+' · '+total+' recorded</figcaption>'+parts.map(p=>'<div class="compare-row"><span>'+esc(p.label)+'</span><strong>'+num.format(p.value)+'</strong><div class="metric-bar" aria-hidden="true"><i style="width:'+p.value/total*100+'%"></i></div></div>').join("")+'<p class="sub">'+esc(note)+'</p>'+comparisonTable(["Category","Count"],parts.map(p=>[p.label,p.value]))+'</figure>';
 }
+function fleetDetails(card){
+ const rows=Array.isArray(card.fleetHistory)?card.fleetHistory:[];
+ if(!rows.length)return "";
+ const current=new Set((card.fleetEvidence??[]).map(r=>r.id));
+ return '<details class="chart-table"><summary>Individual fleet and hosting observations ('+rows.length+')</summary><p class="sub">Recorded source state, not continuous availability. Paused is not failed. Missing from this response does not mean disconnected.</p><label>Search fleet observations <input type="search" data-issue-filter></label><div class="table-scroll" tabindex="0" role="region" aria-label="Fleet observations"><table><thead><tr><th scope="col">Entity</th><th scope="col">Last recorded state</th><th scope="col">Checked Sydney</th><th scope="col">Previous observations</th></tr></thead><tbody>'+rows.map(r=>{const p=r.points.at(-1);return '<tr data-issue-row><th scope="row">'+esc(r.name)+'</th><td>'+esc(p.state)+(current.has(r.id)?"":" · not in current response")+'</td><td>'+esc(formatAt(p.at,"sampled"))+'</td><td><details><summary>'+r.points.length+' recorded checks</summary><ul>'+r.points.slice().reverse().map(q=>'<li>'+esc(formatAt(q.at,"sampled"))+' · '+esc(q.state)+'</li>').join("")+'</ul></details></td></tr>';}).join("")+'</tbody></table></div></details>';
+}
 function timelineChart(card){
  const rows=(card.historyCaptures??[]).filter(c=>Number.isSafeInteger(c.at)&&Object.hasOwn(states,c.status)).slice(-48);
  if(!rows.length)return "";
@@ -110,7 +116,7 @@ export function renderCard(r,now=Date.now(),scope="public"){
  const primary=(r.id.startsWith("fitbit-")?[metrics[0]?.label]:priorityLabels[r.id]??[]).map(l=>get(metrics,l)).filter(m=>m&&(exactScalar(m.value)||finite(m.numeric)));
  if(!primary.length)primary.push(...metrics.filter(m=>!used.has(m)&&!isMeta(m.label)&&!/^Raw /i.test(m.label)&&exactScalar(m.value)).slice(0,2));
  primary.forEach(m=>used.add(m));
- const compare=partitionChart(r,metrics)+comparisonCharts(r,metrics)+series.map(x=>sleepDistribution(x.s)).filter(Boolean).map(d=>partFigure(d.label+" · duration distribution",d.parts,d.total,"Recorded source days only; no diagnosis.")).join("")+(/fleet|hosting/i.test(r.group)?timelineChart(r):"");
+ const compare=partitionChart(r,metrics)+comparisonCharts(r,metrics)+series.map(x=>sleepDistribution(x.s)).filter(Boolean).map(d=>partFigure(d.label+" · duration distribution",d.parts,d.total,"Recorded source days only; no diagnosis.")).join("")+(/fleet|hosting/i.test(r.group)?timelineChart(r)+fleetDetails(r):"");
  const preview=metrics.filter(m=>!used.has(m)&&!isMeta(m.label)&&!/^Raw /i.test(m.label)&&String(m.value??"").length<=48&&m.label.length<=60&&!(compare&&/^(P[012]|Live \/ protected|Private \/ none \/ stale)$/.test(m.label))).slice(0,r.id==="inkbird"?2:3);
  const headline=primary.map(m=>'<div class="kpi"><span>'+esc(m.label)+'</span><strong>'+esc(valueText(m.value))+'</strong></div>').join("");
  const url=sourceLink(r),details='<div class="metric"><dt>Source</dt><dd>'+esc(sourceName(r))+(url?' · <a href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">Open source</a>':"")+'</dd></div><div class="metric"><dt>Scope</dt><dd>'+esc(scope)+'</dd></div>'+timeDetails(r)+metrics.map(m=>metricRow(m,now)).join("");

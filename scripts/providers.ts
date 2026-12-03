@@ -34,6 +34,7 @@ export interface ProbeResult {
   collectedAt?: string;
   sourcePublishedAt?: string;
   freshForMs?: number;
+  fleetEvidence?: {id:string;name:string;state:string}[];
   securityIssues?: {repo:string;number:number;severity:string;packageName:string;createdAt:string;url:string}[];
 }
 
@@ -132,7 +133,7 @@ export function action1() {
     }
     if(eps.res.ok)metrics.push(...endpointMetrics);
     const status: Status = !eps.res.ok ? "down" : critical > 0 || kev > 0 || needsUpdates > 0 ? "warn" : "ok";
-    return { status, summary: `${orgs.body.items[0].name}: ${online}/${total} endpoints online`, metrics };
+    return { status, summary: `${orgs.body.items[0].name}: ${online}/${total} endpoints online`, metrics, fleetEvidence:items.flatMap(e=>typeof e.id==="string"&&typeof e.name==="string"?[{id:e.id.slice(0,180),name:e.name.slice(0,180),state:["connected","disconnected"].includes(String(e.status).toLowerCase())?String(e.status).toLowerCase():"unknown"}]:[]) };
   });
 }
 
@@ -525,7 +526,8 @@ export function vercel() {
     const blocked = prod.filter((p) => p.state === "BLOCKED");
     return {
       status: (failing.length ? "warn" : "ok") as Status,
-      summary: `${projects.length} projects · ${failing.length} failing prod · ${blocked.length} blocked`,
+      summary: `${projects.length} monitored projects · ${failing.length} failing prod · ${blocked.length} blocked`,
+      fleetEvidence:(Array.isArray(body.projects)?body.projects:[]).flatMap((p:any)=>typeof p.id==="string"&&typeof p.name==="string"?[{id:p.id.slice(0,180),name:p.name.slice(0,180),state:p.paused===true?"paused":({READY:"ready",ERROR:"error",BLOCKED:"blocked"} as Record<string,string>)[p.targets?.production?.readyState]??"unknown"}]:[]),
       metrics: [
         { label: "Projects", value: projects.length },
         { label: "Live (READY)", value: prod.filter((p) => p.state === "READY").length },
