@@ -1,4 +1,5 @@
 import {finite,instant,validateSeries,states} from "./monitor-contract.mjs";
+import {estateLatency} from "./analytics.mjs";
 export const DAY=86400000;
 const dateFmt=new Intl.DateTimeFormat("en-CA",{timeZone:"Australia/Sydney",year:"numeric",month:"2-digit",day:"2-digit"});
 const hourFmt=new Intl.DateTimeFormat("en-AU",{timeZone:"Australia/Sydney",hour:"2-digit",hourCycle:"h23"});
@@ -61,7 +62,7 @@ const safeMetric=m=>m&&typeof m.label==="string"&&m.label.length<=100&&!/^(raw |
 export function captureCard(card,at){
  if(!Number.isSafeInteger(at))return null;
  let metrics=(card?.metrics??[]).filter(safeMetric).slice(0,12).map(m=>({label:m.label,value:m.value}));
- if(card?.id==="dashboards"&&card.checks){metrics=["total","reachable","protected","failed","unknown"].filter(k=>Number.isSafeInteger(card.checks[k])&&card.checks[k]>=0).map(k=>({label:"Website checks · "+k,value:card.checks[k]}));}
+ if(card?.id==="dashboards"&&card.checks){metrics=["total","reachable","protected","failed","unknown"].filter(k=>Number.isSafeInteger(card.checks[k])&&card.checks[k]>=0).map(k=>({label:"Website checks · "+k,value:card.checks[k]}));const latency=estateLatency(card.dash??card.rows);if(latency)metrics.push({label:"HTTP median response (ms)",value:latency.median},{label:"HTTP response samples",value:latency.count});}
  return {at,observedAt:[card?.observedAt,card?.sourcePublishedAt,card?.collectedAt].find(v=>Number.isFinite(instant(v)))??null,status:Object.hasOwn(states,card?.state)?card.state:Object.hasOwn(states,card?.status)?card.status:"unknown",metrics};
 }
 export function retainCaptures(records,now=Date.now()){

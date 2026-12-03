@@ -7,3 +7,5 @@ Standalone Monitor remains local SVG/HTML pending a measured ECharts prototype. 
 - 34: validated task priority and state counts; no completed-work inference.
 - 35–37: retained snapshot counters when numeric and dated. No invented uptime, alert trajectories, daily calendar or latency readings. Existing evidence remains accessible; unsupported series need further producer work.
 - 25: isolated ECharts 6.0.0 modular SVG benchmark added. Compressed bytes and median render time must be checked before switching. No second production chart engine.
+
+Follow-up: derive UTC daily climate ranges only from measured hourly bins and sample counts; sleep distributions require at least seven actual daily readings per source. Estate latency is median of distinct responding endpoints (including protected); status timeline displays discrete retained captures, not continuous uptime. Calendar scheduled-hours and API usage histories require numeric source values and retained captures. The isolated benchmark uses Ubuntu 24.04 for the pinned Playwright browser support.

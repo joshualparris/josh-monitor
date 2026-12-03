@@ -1,7 +1,7 @@
 import {validateSeries,validatePartition,cardState,states,instant} from "./monitor-contract.mjs";
 import {sourceName,sourceLink,stateIcon} from "./presentation.mjs";
 import {historicalView,nativeSeries} from "./history-nav.mjs";
-import {wrapSeries,snapshotAnalytics} from "./analytics.mjs";
+import {wrapSeries,snapshotAnalytics,dailyClimate,sleepDistribution,estateLatency,formatAt} from "./analytics.mjs";
 // One read-only presentation layer for public and decrypted private cards.
 export const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const statusText=states;
@@ -20,12 +20,12 @@ export function parseSeries(m){return validateSeries(m?.series);}
 export function lineChart(s){return wrapSeries(s,drawSeries);}
 export function drawSeries(s){
  if(!validateSeries(s))return "";
- const p=s.points,valid=p.filter(x=>x.n!==null),lo=Math.min(...valid.map(x=>finite(x.lo)?x.lo:x.n)),hi=Math.max(...valid.map(x=>finite(x.hi)?x.hi:x.n)),pad=Math.max((hi-lo)*.12,s.unit.startsWith("%")?1:.2),min=(s.unit==="steps"||(s.unit==="h"&&s.kind==="daily")?0:["count","%","% RH","h","ms","kg","AQI"].includes(s.unit)?Math.max(0,lo-pad):lo-pad),max=(["%","% RH"].includes(s.unit)?Math.min(100,hi+pad):hi+pad);
+ const p=s.points,valid=p.filter(x=>x.n!==null),lo=Math.min(...valid.map(x=>finite(x.lo)?x.lo:x.n)),hi=Math.max(...valid.map(x=>finite(x.hi)?x.hi:x.n)),pad=Math.max((hi-lo)*.12,s.unit.startsWith("%")?1:.2),min=(s.unit==="steps"||s.unit==="h (scheduled)"||(s.unit==="h"&&s.kind==="daily")?0:["count","%","% RH","h","ms","kg","AQI"].includes(s.unit)?Math.max(0,lo-pad):lo-pad),max=(["%","% RH"].includes(s.unit)?Math.min(100,hi+pad):hi+pad);
  const x=t=>53+(t-p[0].at)/(p.at(-1).at-p[0].at)*242,y=n=>10+(max-n)/(max-min)*76;
  const gap={hourly:3600000,daily:86400000,monthly:32*86400000,sampled:90*60000}[s.kind];const chunks=[];let segment=[];
  for(let i=0;i<p.length;i++){if(p[i].n===null||(i&&p[i].at-p[i-1].at>gap)){if(segment.length)chunks.push(segment);segment=[];}if(p[i].n!==null)segment.push(p[i]);}if(segment.length)chunks.push(segment);
  const band=valid.filter(v=>finite(v.lo)&&finite(v.hi)).map(v=>'<line x1="'+x(v.at)+'" x2="'+x(v.at)+'" y1="'+y(v.lo)+'" y2="'+y(v.hi)+'" stroke="currentColor" stroke-width="5" opacity=".24"/>').join("");
- const bars=s.unit==='steps'||(s.unit==='h'&&s.kind==='daily');
+ const bars=s.unit==='steps'||s.unit==="h (scheduled)"||(s.unit==='h'&&s.kind==='daily');
  const path=bars?valid.map(v=>'<rect x="'+(x(v.at)-2)+'" y="'+y(v.n)+'" width="4" height="'+Math.max(0,y(min)-y(v.n))+'" fill="currentColor"/>').join(""):chunks.map(c=>c.length===1?'<circle cx="'+x(c[0].at).toFixed(2)+'" cy="'+y(c[0].n).toFixed(2)+'" r="2.5" fill="currentColor"/>':'<polyline fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke" points="'+c.map(v=>x(v.at).toFixed(2)+","+y(v.n).toFixed(2)).join(" ")+'"/>').join("");
  const date=t=>s.kind==="monthly"?new Intl.DateTimeFormat("en-AU",{timeZone:"UTC",month:"short",year:"numeric"}).format(t):s.kind==="daily"?new Intl.DateTimeFormat("en-AU",{timeZone:"UTC",day:"numeric",month:"short",year:"numeric"}).format(t):local.format(t);
  const unit=s.unit,ticks=[max,(max+min)/2,min];
@@ -47,6 +47,20 @@ function partitionChart(r,metrics){
  else{const m=metrics.find(m=>m.parts);if(!m)return "";total=m.value;parts=m.parts;label=r.id==="feed-registry"?"Registry statuses":m.label;}
  if(!validatePartition(total,parts))return "";
  return '<figure class="compare-chart"><figcaption>'+esc(label)+' · total '+num.format(total)+'</figcaption>'+[...parts].sort((a,b)=>b.value-a.value).map(p=>'<div class="compare-row"><span>'+esc(p.label)+'</span><strong>'+num.format(p.value)+'</strong><div class="metric-bar" aria-hidden="true"><i style="width:'+(p.value/total*100).toFixed(2)+'%"></i></div></div>').join("")+'<div class="chart-axis"><span>0</span><span>'+num.format(total)+'</span></div></figure>';
+}
+function partFigure(label,parts,total,note=""){
+ if(!validatePartition(total,parts))return "";
+ return '<figure class="compare-chart"><figcaption>'+esc(label)+' · '+total+' recorded</figcaption>'+parts.map(p=>'<div class="compare-row"><span>'+esc(p.label)+'</span><strong>'+num.format(p.value)+'</strong><div class="metric-bar" aria-hidden="true"><i style="width:'+p.value/total*100+'%"></i></div></div>').join("")+'<p class="sub">'+esc(note)+'</p></figure>';
+}
+function timelineChart(card){
+ const rows=(card.historyCaptures??[]).filter(c=>Number.isSafeInteger(c.at)&&Object.hasOwn(states,c.status)).slice(-48);
+ if(!rows.length)return "";
+ return '<figure class="compare-chart"><figcaption>Observed status timeline · latest '+rows.length+' captures</figcaption><div class="capture-timeline" aria-hidden="true">'+rows.map(c=>'<span class="capture-state" data-capture-state="'+esc(c.status)+'" title="'+esc(formatAt(c.at,"sampled")+" · "+states[c.status])+'"></span>').join("")+'</div><p class="sub">Discrete captured status; gaps are not assumed healthy or failed.</p><details class="chart-table"><summary>Captured status table</summary><div class="table-scroll"><table><thead><tr><th scope="col">Capture time</th><th scope="col">Status</th></tr></thead><tbody>'+rows.map(c=>'<tr><th scope="row">'+esc(formatAt(c.at,"sampled"))+'</th><td>'+esc(states[c.status])+'</td></tr>').join("")+'</tbody></table></div></details></figure>';
+}
+export function renderEstateAnalytics(card){
+ const checks=card.checks??{},parts=[["Reachable","reachable"],["Protected","protected"],["Failed","failed"],["Unknown","unknown"]].map(([label,k])=>({label,value:checks[k]}));
+ const latency=estateLatency(card.dash??card.rows);
+ return '<div class="card estate-analytics" data-scope="private">'+partFigure("Deduplicated website checks",parts,checks.total,"Protected is not an outage; unknown is not a failure.")+(latency?'<p>Median measured HTTP response: <strong>'+num.format(latency.median)+' ms</strong> · '+latency.count+' distinct responding endpoints</p>':"")+snapshotAnalytics(card).map(lineChart).join("")+timelineChart(card)+'</div>';
 }
 function comparisonCharts(r,metrics){
  const groups=[];
@@ -80,11 +94,12 @@ export function renderCard(r,now=Date.now(),scope="public"){
  if(r.id.startsWith('fitbit-')&&extended.length){series.splice(0,series.length,...extended.map(s=>({m:null,s})));}else for(const x of series){const full=extended.find(s=>s.label===x.s.label&&s.unit===x.s.unit&&s.kind===x.s.kind);if(full)x.s=full;}
  for(const s of extended)if(!series.some(x=>x.s.label===s.label))series.push({m:null,s});
  for(const s of snapshotAnalytics(r))if(!series.some(x=>x.s.label===s.label))series.push({m:null,s});
+ if(r.id==="inkbird")for(const x of [...series]){const s=dailyClimate(x.s);if(s&&!series.some(y=>y.s.label===s.label))series.push({m:null,s});}
  const used=new Set(series.map(x=>x.m));
  const primary=(r.id.startsWith("fitbit-")?[metrics[0]?.label]:priorityLabels[r.id]??[]).map(l=>get(metrics,l)).filter(m=>m&&(exactScalar(m.value)||finite(m.numeric)));
  if(!primary.length)primary.push(...metrics.filter(m=>!used.has(m)&&!isMeta(m.label)&&!/^Raw /i.test(m.label)&&exactScalar(m.value)).slice(0,2));
  primary.forEach(m=>used.add(m));
- const compare=partitionChart(r,metrics)+comparisonCharts(r,metrics);
+ const compare=partitionChart(r,metrics)+comparisonCharts(r,metrics)+series.map(x=>sleepDistribution(x.s)).filter(Boolean).map(d=>partFigure(d.label+" · duration distribution",d.parts,d.total,"Recorded source days only; no diagnosis.")).join("")+(/fleet|hosting/i.test(r.group)?timelineChart(r):"");
  const preview=metrics.filter(m=>!used.has(m)&&!isMeta(m.label)&&!/^Raw /i.test(m.label)&&String(m.value??"").length<=48&&m.label.length<=60&&!(compare&&/^(P[012]|Live \/ protected|Private \/ none \/ stale)$/.test(m.label))).slice(0,r.id==="inkbird"?2:3);
  const headline=primary.map(m=>'<div class="kpi"><span>'+esc(m.label)+'</span><strong>'+esc(valueText(m.value))+'</strong></div>').join("");
  const url=sourceLink(r),details='<div class="metric"><dt>Source</dt><dd>'+esc(sourceName(r))+(url?' · <a href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">Open source</a>':"")+'</dd></div><div class="metric"><dt>Scope</dt><dd>'+esc(scope)+'</dd></div>'+timeDetails(r)+metrics.map(m=>metricRow(m,now)).join("");

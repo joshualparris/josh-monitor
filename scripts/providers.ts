@@ -219,7 +219,8 @@ export function openRouter() {
       summary: `US$${left.toFixed(2)} credit left`,
       metrics: [
         { label: "Credits", value: `$${total.toFixed(2)}` },
-        { label: "Used", value: `$${used.toFixed(2)}`, pct: total ? (used / total) * 100 : 0 },
+        { label: "Used", value: `${used.toFixed(2)}`, pct: total ? (used / total) * 100 : 0 },
+        ...(Number.isFinite(used)?[{label:"API credits used (US$)",value:used}]:[]),
         { label: "Remaining", value: `${left.toFixed(2)}`, numeric: left },
       ],
     };

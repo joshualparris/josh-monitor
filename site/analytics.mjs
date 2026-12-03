@@ -88,11 +88,37 @@ export function capturedSeries(card,label,unit){
 }
 export function snapshotAnalytics(card){
  const metrics=card.metrics??[],out=[];
- // Explicit numeric counters only. Never parse presentation text into historical measurements.
  if(card.id.startsWith("connector-")||["github","action1","vercel","openrouter","cloudflare","cartesia","elevenlabs","groq","deepseek","dashboards"].includes(card.id)){
-  for(const m of metrics.filter(m=>finite(m.value)&&m.value>=0&&Number.isSafeInteger(m.value)&&!/percent|hours|age|score|rate|latency/i.test(m.label)).slice(0,6)){
-   const s=capturedSeries(card,m.label,"count");if(s)out.push(s);
-  }
+  const labels=[...new Set([...metrics.map(m=>m.label),...(card.historyCaptures??[]).flatMap(c=>c.metrics?.map(m=>m.label)??[])])];
+  const candidates=labels.flatMap(label=>{let unit=null;
+   if(label==="HTTP median response (ms)")unit="ms (probe)";
+   else if(/\(US\$\)$/.test(label))unit="US$";
+   else if(/scheduled hours/i.test(label))unit="h (scheduled)";
+   else if(/^(Critical|High|Medium|Low) Dependabot alerts$|^Website checks · |^HTTP response samples$/.test(label))unit="count";
+   else if(!/percent|hours|age|score|rate|latency|^Security · /i.test(label)&&metrics.some(m=>m.label===label&&Number.isSafeInteger(m.value)&&m.value>=0))unit="count";
+   return unit?[[label,unit]]:[];});
+  candidates.sort((a,b)=>Number(/Dependabot alerts|HTTP median|scheduled hours|\(US\$\)/i.test(b[0]))-Number(/Dependabot alerts|HTTP median|scheduled hours|\(US\$\)/i.test(a[0])));
+  for(const [label,unit] of candidates){const s=capturedSeries(card,label,unit);if(s)out.push(s);if(out.length>=8)break;}
  }
  return out;
+}
+export function dailyClimate(s){
+ if(s?.kind!=="hourly"||!["°C","% RH"].includes(s.unit)||!validateSeries(s,1))return null;
+ const days=new Map();
+ for(const p of s.points){if(p.n===null||!finite(p.lo)||!finite(p.hi)||!Number.isSafeInteger(p.samples)||p.samples<1)continue;
+  const at=Math.floor(p.at/DAY)*DAY,d=days.get(at)??{at,sum:0,samples:0,lo:Infinity,hi:-Infinity};
+  d.sum+=p.n*p.samples;d.samples+=p.samples;d.lo=Math.min(d.lo,p.lo);d.hi=Math.max(d.hi,p.hi);days.set(at,d);}
+ const points=[...days.values()].map(d=>({at:d.at,n:Math.min(d.hi,Math.max(d.lo,d.sum/d.samples)),lo:d.lo,hi:d.hi,samples:d.samples}));
+ return validateSeries({label:s.label.split(" · ")[0]+" · daily recorded bins (UTC)",unit:s.unit,kind:"daily",points});
+}
+export function sleepDistribution(s){
+ if(s?.unit!=="h"||s.kind!=="daily"||!validateSeries(s,7)||!/sleep/i.test(s.label))return null;
+ const points=s.points.filter(p=>p.n!==null),parts=[{label:"Under 6 h",value:0},{label:"6 to under 7 h",value:0},{label:"7–9 h",value:0},{label:"Over 9 h",value:0}];
+ for(const {n} of points)parts[n<6?0:n<7?1:n<=9?2:3].value++;
+ return {label:s.label,total:points.length,parts};
+}
+export function estateLatency(rows){
+ const urls=new Map();
+ for(const r of Array.isArray(rows)?rows:[]){if(!["up","locked"].includes(r.live)||!finite(r.ms)||r.ms<=0||typeof r.url!=="string")continue;const key=r.url.replace(/\/$/,"");if(!urls.has(key))urls.set(key,r.ms);}
+ const a=[...urls.values()].sort((x,y)=>x-y);return a.length?{median:(a[Math.floor((a.length-1)/2)]+a[Math.floor(a.length/2)])/2,count:a.length}:null;
 }

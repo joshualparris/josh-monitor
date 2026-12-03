@@ -21,7 +21,7 @@
 })();
 </script>
 <script type="module">
-import {renderGroups,renderCard,esc,lineChart,drawSeries,ageLabel,statusOf,timeDetails,renderHistorical,renderCapture} from "./cards.mjs";
+import {renderGroups,renderCard,esc,lineChart,drawSeries,ageLabel,statusOf,timeDetails,renderHistorical,renderCapture,renderEstateAnalytics} from "./cards.mjs";
 import {mountAnalytics} from "./analytics.mjs";
 mountAnalytics(document,drawSeries);
 import {partitionCards,counts,states,instant,attentionModel,normalizeTimedRows,uniqueCards,finite,publicIds} from "./monitor-contract.mjs";
@@ -96,14 +96,14 @@ function hasDeployedLink(x){
 }
 function renderDash(r){
  const d=r.find(x=>x.id==="dashboards");if(!d)return "";
- return "<section id='estate-section'><h2 id='estate-evidence'>Dashboard of dashboards</h2><button type='button' data-estate-history>History</button><section id='estate-history' hidden></section><div id='estate-live'><div class='sub' style='margin:-4px 0 10px'>"+esc(d.summary)+" · checked every 15 min</div><div class='card' style='margin-bottom:12px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px'><label style='display:flex;gap:8px;align-items:center;cursor:pointer;font-weight:600'><input id='dash-deployed-only' type='checkbox' checked> Hide entries without a deployed link</label><span id='dash-visible-count' class='sub' role='status' aria-live='polite'></span></div><div id='dash-filter-results'></div><details class='card card-details'><summary>Source details</summary><p>Canonical JoshHub registry and deduplicated HTTP probes. Protected is not an outage. <a href='https://joshhub-backup.onrender.com/estate/dashboards'>Open canonical registry</a></p><dl class='metric-list'>"+timeDetails(d)+"</dl></details></div></section>";
+ return "<section id='estate-section'><h2 id='estate-evidence'>Dashboard of dashboards</h2><button type='button' data-estate-history>History</button><section id='estate-history' hidden></section><div id='estate-live'><div class='sub' style='margin:-4px 0 10px'>"+esc(d.summary)+" · checked every 15 min</div>"+renderEstateAnalytics(d)+"<div class='card' style='margin-bottom:12px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px'><label style='display:flex;gap:8px;align-items:center;cursor:pointer;font-weight:600'><input id='dash-deployed-only' type='checkbox' checked> Hide entries without a deployed link</label><span id='dash-visible-count' class='sub' role='status' aria-live='polite'></span></div><div id='dash-filter-results'></div><details class='card card-details'><summary>Source details</summary><p>Canonical JoshHub registry and deduplicated HTTP probes. Protected is not an outage. <a href='https://joshhub-backup.onrender.com/estate/dashboards'>Open canonical registry</a></p><dl class='metric-list'>"+timeDetails(d)+"</dl></details></div></section>";
 }
 function dashboardCards(rows){
  const cats=[...new Set(rows.map(x=>x.cat))];
  const labels={up:"Reachable",locked:"Protected",down:"Failed",missing:"Missing / inaccessible",none:"Unverified / no site",repo:"Repository only"};
  const link=(v,name)=>{try{const u=new URL(v);if(u.protocol!=="https:"||u.username||u.password)return esc(name);return '<a href="'+esc(u.href)+'" target="_blank" rel="noopener noreferrer">'+esc(name)+'</a>'}catch{return esc(name)}};
  if(!rows.length)return "<p class='sub'>No entries match this filter.</p>";
- return '<div class="grid">'+cats.map(c=>{const group=rows.filter(x=>x.cat===c);return '<details class="card dashboard-category"><summary><span>'+esc(c)+'</span><span class="st">'+group.length+' entries</span></summary>'+group.map(x=>'<div class="dashboard-entry"><strong>'+link(x.url,x.name)+'</strong> <span class="st">· '+esc(labels[x.live]??"Unknown")+'</span>'+(x.repoUrl&&x.repoUrl!==x.url?' · '+link(x.repoUrl,"code"):"")+'<p>'+esc(x.note)+'</p></div>').join("")+'</details>'}).join("")+'</div>';
+ return '<div class="grid">'+cats.map(c=>{const group=rows.filter(x=>x.cat===c);return '<details class="card dashboard-category"><summary><span>'+esc(c)+'</span><span class="st">'+group.length+' entries</span></summary>'+group.map(x=>'<div class="dashboard-entry"><strong>'+link(x.url,x.name)+'</strong> <span class="st">· '+esc(labels[x.live]??"Unknown")+'</span>'+(Number.isFinite(x.ms)&&x.ms>0&&["up","locked"].includes(x.live)?' · '+esc(x.ms)+' ms':"")+(x.repoUrl&&x.repoUrl!==x.url?' · '+link(x.repoUrl,"code"):"")+'<p>'+esc(x.note)+'</p></div>').join("")+'</details>'}).join("")+'</div>';
 }
 
 function mountDashboardFilter(r){
