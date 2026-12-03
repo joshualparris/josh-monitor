@@ -12,7 +12,7 @@ export function validatePartition(total,parts){
  if(!Number.isSafeInteger(total)||total<=0||!Array.isArray(parts)||parts.length<2||parts.length>50||parts.some(p=>!p||typeof p.label!=="string"||!Number.isSafeInteger(p.value)||p.value<0)||new Set(parts.map(p=>p.label)).size!==parts.length||parts.reduce((n,p)=>n+p.value,0)!==total)return null;
  return parts;
 }
-export const publicIds=new Set(["weather","waternsw","fire","air","adzuna","mapillary"]);
+export const publicIds=new Set(["weather","waternsw","fire","air","dubbo-air","adzuna","mapillary"]);
 export function uniqueCards(cards){const seen=new Set();return (Array.isArray(cards)?cards:[]).filter(c=>c&&typeof c.id==="string"&&c.id&&typeof c.name==="string"&&typeof c.group==="string"&&Array.isArray(c.metrics)&&!seen.has(c.id)&&seen.add(c.id));}
 export function chartNumber(m){return finite(m?.numeric)?m.numeric:finite(m?.value)?m.value:null;}
 export const states={ok:"Healthy",warn:"Attention",down:"Failed",unconfigured:"Not configured",stale:"Stale",delayed:"Delayed",unknown:"Unknown",disabled:"Disabled",protected:"Protected",unavailable:"Unavailable"};
