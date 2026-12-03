@@ -577,6 +577,76 @@ export function spotify() {
 }
 
 
+/* ---------------- Money (private panel): PocketSmith ---------------- */
+
+export function pocketSmith() {
+  return run({ id: "pocketsmith", name: "Money (PocketSmith)", group: "Personal" }, ["POCKETSMITH_API_KEY"], async () => {
+    const h = { "X-Developer-Key": process.env.POCKETSMITH_API_KEY!, accept: "application/json" };
+    const base = "https://api.pocketsmith.com/v2";
+    const me = await getJson(`${base}/me`, { headers: h });
+    if (!me.res.ok || !me.body?.id) return bad(me.res.status, "Account");
+    const uid = me.body.id;
+    const ymd = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Australia/Sydney" }).format(d);
+    const today = ymd(new Date());
+    const [y, m, day] = today.split("-").map(Number);
+    const monthStart = `${today.slice(0, 7)}-01`;
+    const prev = new Date(Date.UTC(y, m - 2, 1));
+    const prevStart = prev.toISOString().slice(0, 10);
+    const prevDays = new Date(Date.UTC(y, m - 1, 0)).getUTCDate();
+    const prevSamePoint = `${prevStart.slice(0, 7)}-${String(Math.min(day, prevDays)).padStart(2, "0")}`;
+
+    const accts = await getJson(`${base}/users/${uid}/transaction_accounts`, { headers: h });
+    if (!accts.res.ok) return bad(accts.res.status, "Accounts");
+    const accounts: any[] = Array.isArray(accts.body) ? (accts.body as any) : [];
+
+    // Every transaction from the start of last month, following PocketSmith's page links.
+    const txs: any[] = [];
+    let url: string | null = `${base}/users/${uid}/transactions?start_date=${prevStart}&end_date=${today}`;
+    for (let i = 0; url && i < 25; i++) {
+      const r = await fetch(url, { headers: h, cache: "no-store", signal: AbortSignal.timeout(TIMEOUT_MS) });
+      if (!r.ok) return bad(r.status, "Transactions");
+      const page = await r.json();
+      if (Array.isArray(page)) txs.push(...page);
+      url = /<([^>]+)>;\s*rel="next"/.exec(r.headers.get("link") ?? "")?.[1] ?? null;
+    }
+
+    const real = txs.filter((t) => !t.is_transfer && typeof t.amount === "number");
+    const spend = (from: string, to: string) => real.filter((t) => t.date >= from && t.date <= to && t.amount < 0).reduce((n, t) => n - t.amount, 0);
+    const income = (from: string, to: string) => real.filter((t) => t.date >= from && t.date <= to && t.amount > 0).reduce((n, t) => n + t.amount, 0);
+    const spentNow = spend(monthStart, today);
+    const spentPrev = spend(prevStart, prevSamePoint);
+    const cats = new Map<string, number>();
+    for (const t of real) if (t.date >= monthStart && t.amount < 0) {
+      const c = t.category?.title ?? "Uncategorised";
+      cats.set(c, (cats.get(c) ?? 0) - t.amount);
+    }
+    const top = [...cats.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3);
+    const aud = (n: number) => `$${Math.round(n).toLocaleString("en-AU")}`;
+
+    const latestTx = txs.map((t) => t.date).sort().pop();
+    const balDates = accounts.map((a) => a.current_balance_date).filter(Boolean).sort();
+    const staleDays = latestTx ? Math.floor((Date.parse(today) - Date.parse(latestTx)) / 864e5) : Infinity;
+    const stale = staleDays > 7;
+    const diff = spentPrev > 0 ? Math.round(((spentNow - spentPrev) / spentPrev) * 100) : null;
+
+    return {
+      status: (stale ? "warn" : "ok") as Status,
+      summary: stale
+        ? `No transactions for ${Number.isFinite(staleDays) ? staleDays + " days" : "this period"} - import a CSV or check bank feeds`
+        : `${aud(spentNow)} spent this month${diff == null ? "" : ` (${diff >= 0 ? "+" : ""}${diff}% vs same point last month)`}`,
+      metrics: [
+        { label: "Spent this month", value: aud(spentNow) },
+        { label: `Same point last month (to day ${day})`, value: aud(spentPrev) },
+        { label: "Income this month", value: aud(income(monthStart, today)) },
+        ...top.map(([c, v]) => ({ label: `Top: ${c}`, value: aud(v) })),
+        ...accounts.slice(0, 5).map((a) => ({ label: a.name ?? "Account", value: typeof a.current_balance === "number" ? aud(a.current_balance) : "n/a" })),
+        { label: "Latest transaction", value: latestTx ?? "none" },
+        { label: "Oldest balance date", value: balDates[0] ?? "n/a" },
+      ],
+    };
+  });
+}
+
 /* ---------------- Late-night activity (bedtime proxy), private ---------------- */
 
 export function nightActivity() {
@@ -618,7 +688,7 @@ export async function runAll(): Promise<ProbeResult[]> {
 
 async function runAllProbes(): Promise<ProbeResult[]> {
   return Promise.all([
-    action1(), github(), vercel(), strava(), withings(), spotify(), nightActivity(), healthPipeline(), bushfire(), airQuality(), weather(), waterNsw(), openRouter(), deepSeek(), groqPool(),
+    action1(), github(), vercel(), strava(), withings(), spotify(), pocketSmith(), nightActivity(), healthPipeline(), bushfire(), airQuality(), weather(), waterNsw(), openRouter(), deepSeek(), groqPool(),
     elevenLabs(), cartesia(), streetView(), mapillary(), cloudflare(),
   ]);
 }
