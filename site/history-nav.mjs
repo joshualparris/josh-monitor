@@ -1,5 +1,6 @@
 import {finite,instant,validateSeries,states} from "./monitor-contract.mjs";
 import {estateLatency} from "./analytics.mjs";
+import {endpointHistory} from "./endpoint-history.mjs";
 export const DAY=86400000;
 const dateFmt=new Intl.DateTimeFormat("en-CA",{timeZone:"Australia/Sydney",year:"numeric",month:"2-digit",day:"2-digit"});
 const hourFmt=new Intl.DateTimeFormat("en-AU",{timeZone:"Australia/Sydney",hour:"2-digit",hourCycle:"h23"});
@@ -79,7 +80,7 @@ export function archiveCards(current,previous,now=Date.now()){
   const p=old.get(c.id),priorAt=instant(p?.publishedAt),captures=[...(Array.isArray(p?.historyCaptures)?p.historyCaptures:[])];
   if(p&&Number.isFinite(priorAt))captures.push(captureCard(p,priorAt));
   captures.push(captureCard(c,now));
-  return {...c,historySeries:mergeSeries(p,c),historyCaptures:retainCaptures(captures,now)};
+  return {...c,historySeries:mergeSeries(p,c),historyCaptures:retainCaptures(captures,now),...(c.id==="dashboards"?{endpointHistory:endpointHistory(c,p,now)}:{})};
  });
 }
 export function historicalView(card,s){

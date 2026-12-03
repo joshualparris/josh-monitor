@@ -1,4 +1,4 @@
-import { writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { webcrypto as c } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { runAll, rotated } from "./providers";
@@ -6,9 +6,11 @@ import { probeDashboards } from "./dashboards";
 import {publicIds,uniqueCards,chartNumber} from "../site/monitor-contract.mjs";
 import { DubboFeedError, fetchDubboAirQuality, mergeDubboHistory, withDubboHealth, type DubboSeries } from "./dubbo-air-quality";
 import {fitbitCards} from "../site/presentation.mjs";
-import {archiveCards} from "../site/history-nav.mjs";
+import {archiveCards, sydneyDate} from "../site/history-nav.mjs";
 import {updateWeatherArchive} from "./weather-history.mjs";
-import {updateEnvironmentArchive} from "./environment-history.mjs";
+import {mergeMonthlyVolume, monthlyVolume, updateEnvironmentArchive} from "./environment-history.mjs";
+import {updateIviArchive} from "./ivi-history.mjs";
+import {updateObservedArchive} from "./observed-history.mjs";
 import {waterMonthly} from "./providers";
 import {gunzipSync} from "node:zlib";
 
@@ -192,7 +194,8 @@ writeFileSync("site/data.json",JSON.stringify({generatedAt:publishedAt,results:p
 
 // Rolling history of the public numeric readings (one point per hour, last ~60 days).
 try {
-  const prev = await fetch("https://joshualparris.github.io/josh-monitor/history.json", { cache: "no-store" }).then((r) => (r.ok ? r.json() : { points: [] })).catch(() => ({ points: [] }));
+  const prev = await previousFile("history.json");
+  if (!Array.isArray(prev.points)) throw Error("Previous public history is invalid");
   const keys=["temp_c","humidity","aqi","burrendong_pct","windamere_pct","fire_incidents"];
   const points: any[] = Array.isArray(prev.points) ? prev.points.filter(p=>p&&typeof p.t==="string"&&Number.isFinite(Date.parse(p.t))).map(p=>Object.fromEntries([["t",p.t],...keys.map(k=>[k,typeof p[k]==="number"&&Number.isFinite(p[k])?p[k]:null])])) : [];
   const last = points[points.length - 1];
@@ -205,11 +208,47 @@ try {
       fire_incidents: pick("fire", "Major incidents in NSW"),
     });
   }
-  const [weatherArchive,environmentArchive]=await Promise.all([updateWeatherArchive(prev.weatherArchive),updateEnvironmentArchive(prev.environmentArchive,Date.now(),undefined,waterMonthly)]);
-  writeFileSync("site/history.json", JSON.stringify({ points: points.slice(-1500),weatherArchive,environmentArchive }));
+  const observedSeed = JSON.parse(readFileSync(new URL("./dubbo-observations.json", import.meta.url), "utf8"));
+  const [weatherArchive,environmentArchive,observedArchive,iviArchive]=await Promise.all([
+    updateWeatherArchive(prev.weatherArchive),
+    updateEnvironmentArchive(prev.environmentArchive,Date.now(),undefined,waterMonthly),
+    updateObservedArchive(prev.observedArchive, observedSeed),
+    updateIviArchive(prev.iviArchive)
+  ]);
+  const fireArchive = JSON.parse(readFileSync(new URL("./rfs-archive.json", import.meta.url), "utf8"));
+  for (const area of ["statewide", "narromine"] as const) {
+    environmentArchive.series["rfs-" + area] = fireArchive.snapshots.map(
+      (row: {day: string; statewide: number; narromine: number | null}) =>
+        ({at: Date.parse(row.day + "T00:00:00Z"), n: row[area]})
+    );
+  }
+  const fire = pub.find(card => card.id === "fire");
+  if (fire && (fire.status === "ok" || fire.status === "warn") && typeof fire.collectedAt === "string") {
+    const observed = Date.parse(fire.collectedAt);
+    if (Number.isFinite(observed)) {
+      const at = Date.parse(sydneyDate(observed) + "T00:00:00Z");
+      for (const [area, label] of [["statewide", "Major incidents in NSW"], ["narromine", "Major incidents in Narromine LGA"]]) {
+        const count = chartNumber(fire.metrics.find(metric => metric.label === label));
+        if (count === null) continue;
+        const key = "rfs-monitor-" + area;
+        const days = new Map((environmentArchive.series[key] ?? []).map(point => [point.at, point]));
+        days.set(at, {at, n: count});
+        environmentArchive.series[key] = [...days.values()].sort((a, b) => a.at - b.at).slice(-1830);
+      }
+    }
+  }
+  const damArchive = JSON.parse(readFileSync(new URL("./bom-storage-archive.json", import.meta.url), "utf8"));
+  for (const dam of ["burrendong", "windamere"] as const) {
+    const key = dam + "-long-volume";
+    environmentArchive.series[key] = mergeMonthlyVolume(
+      damArchive.series[dam], environmentArchive.series[key] ?? [],
+      monthlyVolume(environmentArchive.series[dam + "-volume"] ?? [], Date.now())
+    );
+  }
+  writeFileSync("site/history.json", JSON.stringify({ points: points.slice(-1500),weatherArchive,environmentArchive,observedArchive,iviArchive }));
   console.log("Environmental archive coverage: "+Object.entries(environmentArchive.series).map(([k,v])=>k+"="+v.length).join(", "));
   console.log("Public weather history: daily archive "+(weatherArchive.series["daily-mean"]?.length??0)+" days; recent hourly "+(weatherArchive.series["recent-hour-temp"]?.length??0)+" points.");
-} catch (e) { console.warn("history not updated"); }
+} catch (e) { throw new Error("Public history could not be carried forward; keeping the previous deployment", { cause: e }); }
 
 // Store public Dubbo station 9830 particulate observations only; household Inkbird data stays private.
 try {

@@ -23,3 +23,30 @@ export async function updateEnvironmentArchive(previous,now=Date.now(),load=json
  for(const [id,station] of monthlyStations){if(updated[id+"-month"]===day)continue;updated.monthlyAttempt=id;try{const b=await waterMonthly(station,iso(now-5*365*DAY),day);merge(id+"-month",monthlyDam(b,now));updated[id+"-month"]=day;}catch{console.warn("WaterNSW "+id+" monthly archive unavailable; prior data retained.");}break;}
  return {schema:1,updated,series,airCursor:cursor};
 }
+
+export function monthlyVolume(points, now) {
+ const months = new Map();
+ const currentMonth = sydneyDate(now).slice(0, 7);
+ for (const {at, n} of points) {
+  if (n === null) continue;
+  const month = iso(at).slice(0, 7);
+  if (month >= currentMonth) continue;
+  const stats = months.get(month) ?? {sum: 0, samples: 0};
+  stats.sum += n;
+  stats.samples++;
+  months.set(month, stats);
+ }
+ return [...months].sort(([a], [b]) => a.localeCompare(b)).map(([month, {sum, samples}]) => ({
+  at: Date.parse(month + "-01T00:00:00Z"),
+  n: Math.round(sum / samples * 100) / 100,
+  samples
+ }));
+}
+
+export function mergeMonthlyVolume(seed, previous, recent) {
+ const months = new Map();
+ for (const point of [...seed, ...previous, ...recent]) {
+  if (point.samples >= (months.get(point.at)?.samples ?? 0)) months.set(point.at, point);
+ }
+ return [...months.values()].sort((a, b) => a.at - b.at);
+}

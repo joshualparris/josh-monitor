@@ -77,33 +77,37 @@ JoshHub remains the canonical super app; Josh Monitor remains the monitoring pro
 
 ### P1 — analytical graph upgrade (25–37)
 
-- [ ] 25. Trial Apache ECharts (Apache-2.0) modular local bundle for plain JS Monitor; keep existing Recharts (MIT) in React JoshHub. Use same semantic chart schema; decide after measured prototype, do not load multiple engines without need.
-- [ ] 26. Common chart palette, axes, labels, tooltips, units, empty states and descriptions; render accessible data table alongside each chart.
-- [ ] 27. Time selector 24h/7d/30d/90d/custom, constrained by actual data coverage; disable unavailable periods. **Partial:** shared calendar hour/day/week/month/year navigation is deployed; missing periods explicitly labelled, arbitrary custom ranges and 90-day preset remain open.
-- [ ] 28. Interactive chart hover, touch and keyboard point inspection; accessible exact values; zoom/reset and expand to full detail.
-- [ ] 29. Shared time cursor for aligned climate/sleep/heart rate and infrastructure series only when real aligned data exists.
-- [ ] 30. Use small multiples rather than mixing incompatible units; separate °C, RH, BPM and HRV.
-- [ ] 31. Inkbird: temperature/humidity trends, min/max band from actual aggregates, sample counts, gaps, age, daily ranges; optional battery/dew point only if supplied.
-- [ ] 32. Health: source-separated sleep bars, RHR and HRV lines, weight trend, sleep duration distribution, steps and source coverage; no diagnosis or unsupported causal claim.
-- [ ] 33. Finance: monthly grouped bars actual vs planned, variance with diverging zero baseline, scope/date labels; historical snapshot vs live banking distinct.
-- [ ] 34. Projects/tasks: sorted horizontal priority bars, status partition and explicit denominator/other; avoid false backlog completion claims.
-- [ ] 35. Fleet/hosting: availability status timeline, latency trends and endpoint state table; distinguish protected response from outage and suspended from down.
-- [ ] 36. GitHub/security: actionable severity bars, filtered issue table, dated history when retained; no inferred alert trajectory.
-- [ ] 37. Add calendar load bars, inbox counts, API usage and provider counters with dates; distributions/heatmaps only when source samples warrant them.
+**Implementation status (2026-12-03): 10 complete, 3 partial.** [Analytical implementation](https://github.com/joshualparris/josh-monitor/commit/9efd79f4cc5e455bea58ff6fdca84da34922593b), [production build, deploy and hosted verification](https://github.com/joshualparris/josh-monitor/actions/runs/47039809269), [passing synthetic Chromium interaction and responsive checks](https://github.com/joshualparris/josh-monitor/actions/runs/47039895749), [measured ECharts benchmark](https://github.com/joshualparris/josh-monitor/actions/runs/47039809264). The existing renderer is retained (10,188 vs 190,946 compressed bytes; median 5.6 vs 21.3 ms for a 720-point synthetic fixture); no second engine is loaded in production, and JoshHub Recharts is unchanged. Checked items indicate implemented scope, not guaranteed historical availability or independent verification of the owner's unlocked data. See [implementation notes](P1_ANALYTICS.md).
+
+- [x] 25. Trial Apache ECharts (Apache-2.0) modular local bundle for plain JS Monitor; keep existing Recharts (MIT) in React JoshHub. Use same semantic chart schema; decide after measured prototype, do not load multiple engines without need.
+- [x] 26. Common chart palette, axes, labels, tooltips, units, empty states and descriptions; render accessible data table alongside each chart. **Evidence:** shared charts and exact-value tables for categorical, finance and time-series comparisons; synthetic gate passed. Full accessibility review remains separately tracked in 43–44.
+- [x] 27. Time selector 24h/7d/30d/90d/custom, constrained by actual data coverage; disable unavailable periods.
+- [x] 28. Interactive chart hover, touch and keyboard point inspection; accessible exact values; zoom/reset and expand to full detail.
+- [x] 29. Shared time cursor for aligned climate/sleep/heart rate and infrastructure series only when real aligned data exists.
+- [x] 30. Use small multiples rather than mixing incompatible units; separate °C, RH, BPM and HRV.
+- [x] 31. Inkbird: temperature/humidity trends, min/max band from actual aggregates, sample counts, gaps, age, daily ranges; optional battery/dew point only if supplied.
+- [x] 32. Health: source-separated sleep bars, RHR and HRV lines, weight trend, sleep duration distribution, steps and source coverage; no diagnosis or unsupported causal claim.
+- [x] 33. Finance: monthly grouped bars actual vs planned, variance with diverging zero baseline, scope/date labels; historical snapshot vs live banking distinct.
+- [x] 34. Projects/tasks: sorted horizontal priority bars, status partition and explicit denominator/other; avoid false backlog completion claims.
+- [ ] 35. Fleet/hosting: availability status timeline, latency trends and endpoint state table; distinguish protected response from outage and suspended from down. **Partial:** Captured status timelines, measured median HTTP latency for responding endpoints, endpoint evidence and protected/unknown distinctions deployed. Remaining: per-endpoint retained availability and latency histories, complete fleet state history and explicit suspended-state history.
+- [ ] 36. GitHub/security: actionable severity bars, filtered issue table, dated history when retained; no inferred alert trajectory. **Partial:** Reported severity counts, repository filter and captured numeric alert history deployed where available. Remaining: individual actionable issue records with direct alert links and complete alert coverage.
+- [ ] 37. Add calendar load bars, inbox counts, API usage and provider counters with dates; distributions/heatmaps only when source samples warrant them. **Partial:** Dated numeric connector snapshots, scheduled-hours bars when available, inbox and provider counters, API usage support. Remaining: daily calendar breakdown and verification of complete live source coverage; no fabricated historical readings.
 
 ### P2 — quality, customisation and sustained monitoring (38–48)
 
+**Implementation status: 5 complete, 6 partial.** [Latest quality evidence](QUALITY_EVIDENCE_2026-12-03.md). [Passing interaction tests](https://github.com/joshualparris/josh-monitor/actions/runs/47042264169); [versioned design specification](DESIGN_SPEC_V1.md). No owner-device or screen-reader certification implied.
+
 - [x] 38. Persist bounded private historical series under encryption with timestamps, retention and source IDs; separate public history allowlist, no new personal-data exposure.
-- [ ] 39. Compare prior equivalent intervals, show delta and sample coverage only if supported; configurable meaningful targets with source/meaning.
-- [ ] 40. Annotations for source outages/updates and chart gaps; correlations labelled descriptive, not causal.
-- [ ] 41. Searchable/sortable deployment evidence table with filters, pagination, direct links, check date and status explanation.
-- [ ] 42. Responsive testing across all card classes with realistic synthetic long texts, 320/390/768/1280/1920 widths, 200%/400% zoom, portrait/landscape.
-- [ ] 43. WCAG 2.2 AA review: 4.5:1 normal text, 3:1 large text/essential visual contrast where applicable, no colour-only status, 24 CSS px minimum target or spacing exception, keyboard, screen reader, reduced motion.
-- [ ] 44. Automated axe checks plus manual keyboard, NVDA/VoiceOver and touch testing; automated success alone is not conformance.
-- [ ] 45. Screenshot visual regression in light/dark, locked/unlocked, empty/stale/error; synthetic fixture only.
-- [ ] 46. Measure load/interaction responsiveness on older laptop and Android; lazy render offscreen charts, dispose listeners, limit datasets; locally bundle pinned dependencies, verify license notices and CSP.
-- [ ] 47. Task-based usability benchmark: locate critical issue within proposed 5 seconds, latest room reading within 10 seconds, compare a week of sleep within 30 seconds; repeat with owner, record completion/errors, adjust targets.
-- [ ] 48. Versioned design spec and regression gate; score again against the same rubric after real user review. No claim of 90/100 before evidence.
+- [x] 39. Compare prior equivalent intervals, show delta and sample coverage only if supported; configurable meaningful targets with source/meaning.
+- [x] 40. Annotations for source outages/updates and chart gaps; correlations labelled descriptive, not causal.
+- [x] 41. Searchable/sortable deployment evidence table with filters, pagination, direct links, check date and status explanation.
+- [ ] 42. Responsive testing across all card classes with realistic synthetic long texts, 320/390/768/1280/1920 widths, 200%/400% zoom, portrait/landscape. **Partial:** all seven viewport tests passed with long synthetic text; 200% CSS zoom passed, 400% did not. Native browser zoom still requires verification.
+- [ ] 43. WCAG 2.2 AA review: 4.5:1 normal text, 3:1 large text/essential visual contrast where applicable, no colour-only status, 24 CSS px minimum target or spacing exception, keyboard, screen reader, reduced motion. **Partial:** Theme contrast token pairs checked, larger focus/touch controls, semantic table and status text added. Full WCAG review including screen reader remains outstanding.
+- [ ] 44. Automated axe checks plus manual keyboard, NVDA/VoiceOver and touch testing; automated success alone is not conformance. **Partial:** four axe states passed, keyboard interaction and emulated Android touch passed; actual NVDA/VoiceOver and human touch checks outstanding.
+- [x] 45. Screenshot visual regression in light/dark, locked/unlocked, empty/stale/error; synthetic fixture only. **Evidence:** eight synthetic states captured, baseline committed, repeat regression matched all eight hashes. Human visual review remains part of 47–48.
+- [ ] 46. Measure load/interaction responsiveness on older laptop and Android; lazy render offscreen charts, dispose listeners, limit datasets; locally bundle pinned dependencies, verify license notices and CSP. **Partial:** bounded series and locally bundled code; emulated Pixel 7 4x CPU throttling measured. Unstable offscreen paint optimisation removed; physical device testing and true lazy rendering still open.
+- [ ] 47. Task-based usability benchmark: locate critical issue within proposed 5 seconds, latest room reading within 10 seconds, compare a week of sleep within 30 seconds; repeat with owner, record completion/errors, adjust targets. **Partial:** Automated task timing harness and owner review protocol added. Actual human timing and feedback remain outstanding.
+- [ ] 48. Versioned design spec and regression gate; score again against the same rubric after real user review. No claim of 90/100 before evidence. **Partial:** Versioned design spec and automated gate added. Owner review and evidence-based re-score remain outstanding.
 
 ## Software comparison (fit judgments, not measured benchmarks)
 
@@ -111,7 +115,7 @@ Apache ECharts — strongest candidate for Monitor interactive explorer: dataset
 
 ## Acceptance and next step
 
-First implement P0 with tests, then navigation/design tokens, then an ECharts prototype and typed series contract, then card-by-card domain redesign. Do not change unrelated data collectors or duplicate JoshHub registry. Document decisions and measure baseline before claiming improvement. The original baseline above remains a historical research checkpoint. P0 and navigation/design P1 now record 22 of 24 complete; the two partial items and analytical graph/P2 work remain open.
+First implement P0 with tests, then navigation/design tokens, then an ECharts prototype and typed series contract, then card-by-card domain redesign. Do not change unrelated data collectors or duplicate JoshHub registry. Document decisions and measure baseline before claiming improvement. The original baseline above remains a historical research checkpoint. P0 and navigation/design P1 record 22 of 24 complete. Analytical P1 records 10 of 13 complete. P2 records 5 of 11 complete; overall 37 of 48 complete and 11 partial. Partial requirements remain open until their stated gaps are resolved.
 
 
 ## Owner correction — 2026-12-03
