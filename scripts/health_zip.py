@@ -63,4 +63,31 @@ cards.append({"id": "sleephist", "name": "Sleep history (Health Connect)", "grou
         {"label": "Latest night in export", "value": f"{max(days).isoformat()} ({days[max(days)]:.1f} h)"}], "ms": 0})
 
 for c in cards: c["metrics"].append({"label": "Updated", "value": today.isoformat() + " (daily, from the Drive zip)"})
+# ---- HRV + resting heart rate (daily means; Health Connect samples) ----
+def daily_mean(tbl, col):
+    acc = collections.defaultdict(list)
+    for t, v in db.execute(f"select time,{col} from {tbl} where {col} > 0"):
+        acc[dt.datetime.fromtimestamp(t / 1000, TZ).date()].append(v)
+    return {d: sum(v) / len(v) for d, v in acc.items()}
+hrv = daily_mean("heart_rate_variability_rmssd_record_table", "heart_rate_variability_millis")
+rhr = daily_mean("resting_heart_rate_record_table", "beats_per_minute")
+if hrv:
+    ld = max(hrv); lag = (today - ld).days
+    def win(m, a, b):
+        xs = [v for d, v in m.items() if a <= (ld - d).days < b]
+        return sum(xs) / len(xs) if xs else None
+    h7, h30 = win(hrv, 0, 7), win(hrv, 7, 37)
+    r7 = win(rhr, 0, 7) if rhr else None
+    cards.append({"id": "hrv", "name": "HRV & resting heart rate (Health Connect)", "group": "Personal",
+        "status": "warn" if lag > 3 else "ok",
+        "summary": f"HRV {hrv[ld]:.0f} ms on {ld.strftime('%d %b')}" + (f" - export data is {lag} days old, not current" if lag > 3 else ""),
+        "metrics": [
+            {"label": "Latest day HRV (RMSSD)", "value": f"{hrv[ld]:.0f} ms ({ld.isoformat()})"},
+            {"label": "Last 7 days avg HRV", "value": f"{h7:.0f} ms" if h7 else "n/a"},
+            {"label": "Previous 30 days avg HRV", "value": f"{h30:.0f} ms" if h30 else "n/a"},
+            {"label": "Resting heart rate, last 7 days", "value": f"{r7:.0f} bpm" if r7 else "n/a"},
+            {"label": "Days of HRV on record", "value": len(hrv)},
+            {"label": "Data ends", "value": f"{ld.isoformat()} ({lag} d before today)"},
+            {"label": "Provenance", "value": "Health Connect export zip in Drive, rebuilt daily"}], "ms": 0})
+
 print(json.dumps({"cards": cards}))

@@ -72,6 +72,14 @@ const E_: E[] = [
   ["Business & education", "KaseyaFieldOps", null, P + "KaseyaFieldOps", null],
   ["Business & education", "WorkPlanner", null, P + "WorkPlanner", null],
   ["Business & education", "WorkApp", null, P + "WorkApp", null],
+  ["Health & wellbeing", "Costochondritis, Gluten, Dairy & Pain Flares (research site)", null, null, null],
+  ["Health & wellbeing", "Daily Management Plan", null, null, null],
+  ["Health & wellbeing", "Diet & Chest-Wall Pain Evidence Review", null, null, null],
+  ["Health & wellbeing", "Integrated Daily Treatment Map", null, null, null],
+  ["Gaming & creative", "ElodinDeepLore Canon Dossier", null, null, null],
+  ["Gaming & creative", "ElodinDeepLore Corrected Landing Page", null, null, null],
+  ["Gaming & creative", "Royal Court Crawler Ledger", null, null, null],
+  ["Data & productivity", "Trace JoshProfile snapshot (trace.profile.v1 JSON)", null, null, null],
   ["Gaming & creative", "JoshRS Bot Fleet Dashboard", null, P + "JoshRS", null],
   ["Gaming & creative", "Repository Town Driving Dashboard", "https://parris-tech-services.github.io/Repository-town/", J + "JoshMemory", null],
   ["Gaming & creative", "Campaign Copilot", null, P + "campaign-copilot", null],
@@ -85,6 +93,14 @@ const NO_SITE = new Set([P + "JoshHub-Local", P + "Parris-Life-Dashboard", J + "
 
 // Evidence notes (checked 2026-12-03). Shown in front of the live-check text.
 const NOTES: Record<string, string> = {
+  "Costochondritis, Gluten, Dairy & Pain Flares (research site)": "2026-06-28, recovered from the 2026-06-29 HTML archive (all 10 sites decoded, sha256 verified), local copy in the private recovery zip; not browser-tested; sha256 bb31f22a",
+  "Daily Management Plan": "2026-06-29, recovered from the 2026-06-29 HTML archive (all 10 sites decoded, sha256 verified), local copy in the private recovery zip; not browser-tested; sha256 dd06ef48",
+  "Diet & Chest-Wall Pain Evidence Review": "2026-06-29, recovered from the 2026-06-29 HTML archive (all 10 sites decoded, sha256 verified), local copy in the private recovery zip; not browser-tested; sha256 212ff7b5",
+  "Integrated Daily Treatment Map": "2026-06-29, recovered from the 2026-06-29 HTML archive (all 10 sites decoded, sha256 verified), local copy in the private recovery zip; not browser-tested; sha256 c541420a",
+  "ElodinDeepLore Canon Dossier": "2026-04-14, recovered from the 2026-06-29 HTML archive (all 10 sites decoded, sha256 verified), local copy in the private recovery zip; not browser-tested; sha256 061afdef",
+  "ElodinDeepLore Corrected Landing Page": "2026-06-29, recovered from the 2026-06-29 HTML archive (all 10 sites decoded, sha256 verified), local copy in the private recovery zip; not browser-tested; sha256 2a588305",
+  "Royal Court Crawler Ledger": "2026-06-18, recovered from the 2026-06-29 HTML archive (all 10 sites decoded, sha256 verified), local copy in the private recovery zip; not browser-tested; sha256 a86393de",
+  "Trace JoshProfile snapshot (trace.profile.v1 JSON)": "historical aggregate snapshot, 28 KB, sha256 70b235c1; local copy in recovery zip; not live data",
   "Earlier Sleep": "Vercel project earlier-sleep, READY, public",
   "Compline Sleep": "Vercel project compline-sleep, READY, public",
   "Plugin Mission Control": "Vercel project plugin-mission-control; behind Vercel login",
@@ -93,12 +109,15 @@ const NOTES: Record<string, string> = {
   "ChatGPT History Browser (local Streamlit + SQLite)": "private repo, local-first tool, no hosted site",
   "Josh's Drive Map v5 (canonical)": "original recovered: Drive file (work account), sign-in needed",
   "Josh's Drive Map v3": "original recovered: Drive file (work account)",
-  "Josh HTML Website Archive (master index)": "7.6 MB HTML archive in Drive; QA_PATCHED_V2 copy not found in Drive",
-  "Google Chat Operational Archive (HTML)": "original recovered: Drive file (work account)",
+  "Josh HTML Website Archive (master index)": "7.6 MB in Drive (work account); QA_PATCHED_V2 copy recovered from ChatGPT Library into the private recovery zip; 10 embedded sites listed in this registry",
+  "Google Chat Operational Archive (HTML)": "original recovered: Drive file (work account) and archive copy, sha256 6dff9482",
   "Health Connect Deep Analysis (HTML)": "Drive file health_connect_interactive_analysis.html (5.4 MB)",
-  "HealthLens 60-day dashboard (private HTML)": "not in Drive; reported only in ChatGPT Library (unverified)",
-  "DadLAN Local Qwen (local only)": "claimed /llm/ GUI inside ForgeGrid: not found in default branch or recent commits (unverified)",
+  "HealthLens 60-day dashboard (private HTML)": "original recovered 2026-12-03 (4.94 MB, 2026-11-13 report, sha256 fa7fffbc); local copy in the private recovery zip, contains personal health data, not published",
+  "DadLAN Local Qwen (local only)": "source recovered: ForgeGrid internal/ui/dashboard/llm/index.html, last at commit 3011b2b (2026-09-17) on branch feature/qwen-assistant-v2; not on main; needs the ForgeGrid coordinator running (authenticated, local)",
 };
+
+/** Repos the curated dashboard list tracks; used to measure drift against the canonical JoshHub registry. */
+export const MONITOR_REPOS = (): string[] => E_.map((e) => e[3]).filter((r): r is string => !!r);
 
 export type DashRow = { cat: string; name: string; url?: string; repoUrl?: string; live: "up" | "locked" | "down" | "repo" | "missing" | "none"; note: string; ms?: number };
 
@@ -144,5 +163,5 @@ export async function probeDashboards(): Promise<{ rows: DashRow[]; summary: str
   const sites = c((r) => r.live === "up" || r.live === "locked");
   const bad = c((r) => r.live === "down" || r.live === "missing");
   const repoOnly = c((r) => r.live === "repo");
-  return { rows, summary: `${rows.length} dashboards · ${sites} live sites · ${repoOnly} repo only · ${bad} down or missing · ${c((r) => r.live === "none")} no link` };
+  return { rows, summary: `${rows.length} dashboards · ${sites} live sites · ${repoOnly} repo only · ${bad} down or missing · ${c((r) => r.live === "none")} local copy or no hosted link` };
 }
