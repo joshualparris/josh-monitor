@@ -5,3 +5,21 @@ test("daily volume is not percentage; excludes wrong station and invalid quality
 test("monthly percentage permits flood storage but not fake daily values",()=>{const p=monthlyDam({dams:[{resources:[{date:"2026-11-01",percentage_full:115},{date:"2026-12-01",percentage_full:100}]}]},now);assert.equal(p[0].n,115);const s=environmentSeries({series:{"burrendong-month":p}},"burrendong_pct");assert.equal(historicalView({id:"waternsw",historySeries:s},selection("day","2026-11-28")).series.length,0);assert.equal(historicalView({id:"waternsw",historySeries:s},selection("month","2026-11-28")).series[0].points[0].n,115);});
 test("complete local day aggregated, missing day not fabricated",()=>{const pts=Array.from({length:24},(_,i)=>({at:Date.parse("2026-11-27T13:00Z")+i*3600000,n:10}));assert.equal(dailyMeans(pts,now)[0].n,10);assert.equal(dailyMeans(pts.slice(0,12),now).length,0);});
 test("prior archive survives source outage",async()=>{const old={series:{"burrendong-volume":[{at:Date.parse("2026-11-28T00:00Z"),n:123456}]},updated:{}};const r=await updateEnvironmentArchive(old,now,async()=>{throw Error("offline")});assert.deepEqual(r.series["burrendong-volume"],old.series["burrendong-volume"]);});
+
+test("historic source archives use validated chart dates and preserve partial months", async () => {
+ const {readFileSync} = await import("node:fs");
+ const {mergeMonthlyVolume, monthlyVolume} = await import("./environment-history.mjs");
+ const dam = JSON.parse(readFileSync(new URL("./bom-storage-archive.json", import.meta.url)));
+ const fire = JSON.parse(readFileSync(new URL("./rfs-archive.json", import.meta.url)));
+ const firePoints = fire.snapshots.map(row => ({at: Date.parse(row.day + "T00:00:00Z"), n: row.narromine}));
+ assert.equal(environmentSeries({series: {"rfs-narromine": firePoints}}, "fire_incidents")[0].points.length, 88);
+ assert.ok(firePoints.some(point => point.n === 0));
+ for (const [name, year] of [["burrendong", 1965], ["windamere", 1985]]) {
+  const seed = dam.series[name];
+  assert.equal(new Date(seed[0].at).getUTCFullYear(), year);
+  assert.equal(environmentSeries({series: {[name + "-long-volume"]: seed}}, name + "_pct")[0].points.length, seed.length);
+  const last = seed.find(point => point.samples > 1);
+  const partial = monthlyVolume([{at: last.at, n: 10}], now);
+  assert.deepEqual(mergeMonthlyVolume(seed, [], partial), seed);
+ }
+});

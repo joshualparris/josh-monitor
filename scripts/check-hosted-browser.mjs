@@ -27,6 +27,9 @@ try{
  assert.equal(await page.locator("#overview-content .skeleton").count(),0);
  assert.equal(await page.getByLabel("Monitor passcode").count(),1);
  const weather=page.locator('[data-card-id="history-temp_c"]');await weather.waitFor();await page.locator("#history-period").selectOption("day");await page.locator("#history-prev").click();assert.ok(await weather.locator(".card-history").isVisible());assert.match(await weather.locator(".card-history").innerText(),/recent weather-model estimate|ERA5 hourly estimate/);await page.locator("#history-period").selectOption("year");await page.locator("#history-prev").click();assert.match(await weather.locator(".card-history").innerText(),/ERA5 daily/);await page.locator("#history-latest").click();assert.ok(await weather.locator(".card-live").isVisible());
+ assert.match(await page.locator('[data-card-id="history-fire_incidents"]').innerText(), /archived Narromine LGA snapshots/);
+ assert.match(await page.locator('[data-card-id="history-burrendong_pct"]').innerText(), /monthly mean of available BOM daily volumes/);
+ assert.match(await page.locator('[data-card-id="history-windamere_pct"]').innerText(), /monthly mean of available BOM daily volumes/);
  assert.equal(moduleRequests,0,"Published page must not fetch independently cached JS modules");
  assert.equal(errors.length,0,"Published page has JavaScript errors");
  console.log("Hosted browser verified exact revision, real public cards, navigation, private lock and zero independent module requests.");
