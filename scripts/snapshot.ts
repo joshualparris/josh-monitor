@@ -2,6 +2,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { webcrypto as c } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { runAll, rotated } from "./providers";
+import {getFitbitFeed} from "./fitbit-feed";
 import { probeDashboards } from "./dashboards";
 import {publicIds,uniqueCards,chartNumber} from "../site/monitor-contract.mjs";
 import { DubboFeedError, fetchDubboAirQuality, mergeDubboHistory, withDubboHealth, type DubboSeries } from "./dubbo-air-quality";
@@ -169,8 +170,7 @@ const dash = await probeDashboards().catch(e => {console.warn("Canonical dashboa
 priv.push({id:"dashboards",group:"Dashboards",name:"Canonical estate monitoring",status:dash?"ok":"warn",state:dash?"ok":"unavailable",summary:dash?.summary??"Canonical registry unavailable; no current results.",metrics:[],ms:0,generatedAt:dash?.generatedAt??new Date().toISOString(),dash:dash?.rows??[],checks:dash?.checks,attentionTargets:dash?.attentionTargets} as any);
 if(dash)console.log(dash.summary);
 // Existing upstream feed is fetched only in the snapshot job; health metrics are encrypted.
-let fitbitData:any=null;
-try{const r=await fetch("https://raw.githubusercontent.com/Parris-Tech-Services/DadlanControlCentre/data/fitbit/latest.json",{cache:"no-store",redirect:"error",signal:AbortSignal.timeout(12000)});if(r.ok){const body=await r.text();if(body.length<=2000000)fitbitData=JSON.parse(body);}}catch{console.warn("Fitbit aggregate unavailable");}
+const fitbitData=(await getFitbitFeed())?.body??null;
 priv.push(...fitbitCards(fitbitData));
 const publishedAt=new Date().toISOString();
 // Preserve history from the last successfully published same-scope snapshot.

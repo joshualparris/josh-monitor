@@ -1,0 +1,40 @@
+name: Monitor cross-browser quality
+on:
+  push:
+    branches: [main]
+    paths: ['site/**','scripts/check-quality-browser.mjs','.github/workflows/cross-browser-quality.yml']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions: {contents: read}
+jobs:
+  check:
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [firefox, webkit]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 22}
+      - run: node scripts/build-site.mjs
+      - name: Cross-browser synthetic interaction, reflow and axe
+        env:
+          MONITOR_BROWSER: ${{ matrix.browser }}
+        run: |
+          mkdir -p /tmp/monitor-cross
+          npm install --prefix /tmp/monitor-cross --no-audit --no-fund playwright@1.56.1 axe-core@4.11.1
+          /tmp/monitor-cross/node_modules/.bin/playwright install --with-deps "$MONITOR_BROWSER"
+          cp scripts/check-quality-browser.mjs /tmp/monitor-cross/
+          python3 -m http.server 38767 --bind 127.0.0.1 --directory site >/tmp/monitor-cross-server.log 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          for i in $(seq 1 20); do curl -fsS http://127.0.0.1:38767/ >/dev/null && break; sleep 1; done
+          node /tmp/monitor-cross/check-quality-browser.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: synthetic-${{ matrix.browser }}
+          path: /tmp/monitor-quality-results/

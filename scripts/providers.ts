@@ -6,6 +6,7 @@
 
 import {paginated,boundedMap} from "./github-pagination.mjs";
 import {MONITOR_REPOS} from "./dashboards";
+import {getFitbitFeed} from "./fitbit-feed";
 
 export type Status = "ok" | "warn" | "down" | "unconfigured";
 
@@ -446,8 +447,7 @@ export function airQuality() {
 
 export function healthPipeline() {
   return run({ id: "healthfeed", name: "Fitbit sync pipeline", group: "Health" }, [], async () => {
-    const { res, body } = await getJson("https://raw.githubusercontent.com/Parris-Tech-Services/DadlanControlCentre/data/fitbit/latest.json");
-    if (!res.ok) return bad(res.status, "Feed");
+    const feed=await getFitbitFeed();if(!feed)return {status:"warn" as Status,state:"unavailable",summary:"Fitbit source unavailable",metrics:[]};const {body,mode}=feed;
     const ageH = (Date.now() - new Date(body.published_at_utc).getTime()) / 36e5;
     if(!Number.isFinite(ageH)||ageH< -0.1)return {status:"warn" as Status,state:"unknown",summary:"Feed publication timestamp unavailable",metrics:[]};
     const days: any[] = body.days ?? [];
@@ -458,6 +458,7 @@ export function healthPipeline() {
       state: ageH>6?"stale":"ok",sourcePublishedAt:body.published_at_utc,
       summary: ageH > 6 ? `Stale: last sync ${ageH.toFixed(0)} h ago (reconnect Google?)` : `Synced ${ageH.toFixed(1)} h ago`,
       metrics: [
+        {label:"Source publishing mode",value:mode==="private"?"Authenticated private feed":"Legacy public source · migration pending"},
         { label: "Feed age", value: `${ageH.toFixed(1)} h` },
         { label: "Days in feed", value: days.length },
         { label: "Last sleep recorded", value: lastSleep?.date ?? "none" },
