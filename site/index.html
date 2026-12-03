@@ -1,8 +1,13 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Josh Monitor</title>
+<script>
+// Restore appearance before the first paint; store only the theme preference.
+try{const theme=localStorage.getItem("josh-monitor-theme");if(theme==="light"||theme==="dark")document.documentElement.dataset.theme=theme}catch{}
+</script>
 <style>
-:root{--bg:#f6f7fb;--card:#fff;--fg:#0f172a;--mut:#64748b;--line:#e2e8f0;--bar:#475569}
-@media (prefers-color-scheme:dark){:root{--bg:#0b1020;--card:#131a2e;--fg:#e5e9f5;--mut:#94a3b8;--line:#243049;--bar:#94a3b8}}
+:root{color-scheme:light;--bg:#f6f7fb;--card:#fff;--fg:#0f172a;--mut:#64748b;--line:#e2e8f0;--bar:#475569;--temp:#b45309;--cool:#0369a1}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#0b1020;--card:#131a2e;--fg:#e5e9f5;--mut:#94a3b8;--line:#243049;--bar:#94a3b8;--temp:#fbbf24;--cool:#7dd3fc}
+@media (prefers-color-scheme:dark){:root:not([data-theme]){color-scheme:dark;--bg:#0b1020;--card:#131a2e;--fg:#e5e9f5;--mut:#94a3b8;--line:#243049;--bar:#94a3b8;--temp:#fbbf24;--cool:#7dd3fc}}
 body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.4 system-ui,sans-serif}
 main{max-width:1100px;margin:0 auto;padding:16px}
 h1{margin:8px 0 2px}h2{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--mut);margin:24px 0 8px}
@@ -38,19 +43,34 @@ summary{cursor:pointer;font-size:14px;font-weight:600;line-height:1.6}
 .card-details{border-top:1px solid var(--line);margin-top:14px;padding-top:10px}.card-details[open] .metric{grid-template-columns:1fr;gap:3px}.card-details[open] .metric dd{text-align:left}
 .card-link{display:inline-block;margin-top:12px;font-weight:600;font-size:14px}
 .mini-chart,.compare-chart{margin:14px 0;padding:12px 0 0;border-top:1px solid var(--line)}.mini-chart figcaption{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap;font-size:13px;color:var(--mut)}.mini-chart figcaption strong{font-variant-numeric:tabular-nums;color:var(--fg)}
-.chart-svg{display:block;width:100%;height:auto;max-height:110px;margin-top:5px}.temp-chart{color:#b45309}.cool-chart{color:#0369a1}.chart-axis{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:var(--mut)}.chart-axis span:last-child{text-align:right}
+.chart-svg{display:block;width:100%;height:auto;max-height:110px;margin-top:5px}.temp-chart{color:var(--temp)}.cool-chart{color:var(--cool)}.chart-axis{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:var(--mut)}.chart-axis span:last-child{text-align:right}
 .chart-table{margin-top:5px;color:var(--mut)}.chart-table table{width:100%;border-collapse:collapse;font-size:13px;color:var(--fg);text-align:left}.chart-table th,.chart-table td{padding:5px;border-bottom:1px solid var(--line)}.chart-table td{text-align:right}
 .compare-chart figcaption{font-weight:600;font-size:14px;margin-bottom:8px}.compare-row{display:grid;grid-template-columns:1fr auto;gap:2px 12px;margin-top:9px;font-size:13px}.compare-row strong{font-variant-numeric:tabular-nums}.compare-row .metric-bar{grid-column:1/-1;margin:0}
 .dashboard-category summary{display:flex;justify-content:space-between;gap:8px}.dashboard-entry{padding:10px 0;border-bottom:1px solid var(--line);font-size:14px}.dashboard-entry:last-child{border-bottom:0}.dashboard-entry p{font-size:13px;margin:4px 0;color:var(--mut)}
-@media(prefers-color-scheme:dark){.temp-chart{color:#fbbf24}.cool-chart{color:#7dd3fc}}
+
 @media(max-width:380px){.card{padding:13px}.card-heading{flex-wrap:wrap}.metric{grid-template-columns:1fr;gap:3px}.metric dd{text-align:left}}
 
 
 .overview{margin:16px 0 24px}.overview-header,.private-toolbar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px}.overview-header h2{margin:0}.overview-scope{font-weight:600;font-size:14px}.overview-counts{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;margin:12px 0}.overview-counts .kpi strong{font-size:24px}.attention-list{margin:10px 0;padding:0;list-style:none}.attention-list li{border-top:1px solid var(--line);padding:9px 0;display:flex;gap:12px;align-items:baseline;justify-content:space-between}.attention-list li>div{min-width:0;overflow-wrap:anywhere}.attention-list p{margin:3px 0;color:var(--mut);font-size:13px}.nav-links{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}.nav-links a{padding:5px 9px;background:var(--bg);border-radius:6px;font-size:13px}.stale,.delayed{background:#d97706}.unavailable,.unknown,.disabled{background:#64748b}.protected{background:#2563eb}.card-age{font-size:12px;margin:-8px 0 8px}.chart-note{font-size:12px}.table-scroll{overflow:auto;max-width:100%}.chart-table td:last-child{font-size:11px}.monitor-card{scroll-margin-top:12px}.overview-note{font-size:13px}.health-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:10px}.health-grid .mini-chart{min-width:0}.health-grid .kpi strong{font-variant-numeric:tabular-nums}.health-grid h3{font-size:15px;margin:0 0 8px}.health-grid .card{padding:12px}.refresh-status{font-size:13px}.status-message{font-size:13px;color:var(--mut)}.private-toolbar h2{margin:0}.private-toolbar{margin:24px 0 12px}.lock input{max-width:100%;margin-bottom:5px}
+.page-header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.theme-picker{display:flex;align-items:center;gap:8px;color:var(--mut);font-size:14px}
+.theme-picker select{font:inherit;color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:7px 10px;cursor:pointer}
+.theme-picker select:focus-visible{outline:3px solid var(--cool);outline-offset:3px}
 </style></head><body><main>
-<h1>Josh Monitor</h1><p class="sub" id="meta" role="status">Loading…</p><section class="card overview" aria-label="Monitoring overview"><div class="overview-header"><h2>Overview</h2><button id="refresh" type="button">Refresh now</button></div><p id="refresh-status" class="refresh-status sub" role="status"></p><div id="overview-content"></div></section>
+<header class="page-header"><h1>Josh Monitor</h1><label class="theme-picker" for="theme-select">Appearance <select id="theme-select"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label></header><p class="sub" id="meta" role="status">Loading…</p><section class="card overview" aria-label="Monitoring overview"><div class="overview-header"><h2>Overview</h2><button id="refresh" type="button">Refresh now</button></div><p id="refresh-status" class="refresh-status sub" role="status"></p><div id="overview-content"></div></section>
 <h2>My health (Fitbit, automatic)</h2><div class="card hl" id="hl"></div>
 <div id="trends"></div><div id="out"></div><div id="priv"></div></main>
+<script>
+(function(){
+ const root=document.documentElement,select=document.getElementById("theme-select");
+ select.value=root.dataset.theme||"system";
+ select.addEventListener("change",()=>{
+  const theme=select.value;
+  if(theme==="dark"||theme==="light")root.dataset.theme=theme;else delete root.dataset.theme;
+  try{if(theme==="system")localStorage.removeItem("josh-monitor-theme");else localStorage.setItem("josh-monitor-theme",theme)}catch{}
+ });
+})();
+</script>
 <script type="module">
 import {renderGroups,esc,lineChart,ageLabel,statusOf} from "./cards.mjs";
 import {partitionCards,counts,states,instant,normalizeTimedRows,uniqueCards,finite} from "./monitor-contract.mjs";
