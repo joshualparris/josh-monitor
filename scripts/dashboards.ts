@@ -80,6 +80,10 @@ const E_: E[] = [
   ["Gaming & creative", "ElodinDeepLore Corrected Landing Page", null, null, null],
   ["Gaming & creative", "Royal Court Crawler Ledger", null, null, null],
   ["Data & productivity", "Trace JoshProfile snapshot (trace.profile.v1 JSON)", null, null, null],
+  ["IT, infrastructure & AI", "DadLAN Subnet Lab (Render static)", "https://dadlan-subnet-lab.onrender.com", P + "DadlanControlCentre", null],
+  ["Personal & life", "JoshHub backup (Render, free web service)", null, null, "https://joshhub-backup.onrender.com"],
+  ["Business & education", "AssetFlow backup (Render, free web service)", null, null, "https://assetflow-backup.onrender.com"],
+  ["Finance & household", "Parris Dubbo Mover app (Render, free web service)", null, null, "https://parrisdubbomoverapp-main.onrender.com"],
   ["Gaming & creative", "JoshRS Bot Fleet Dashboard", null, P + "JoshRS", null],
   ["Gaming & creative", "Repository Town Driving Dashboard", "https://parris-tech-services.github.io/Repository-town/", J + "JoshMemory", null],
   ["Gaming & creative", "Campaign Copilot", null, P + "campaign-copilot", null],
@@ -93,6 +97,10 @@ const NO_SITE = new Set([P + "JoshHub-Local", P + "Parris-Life-Dashboard", J + "
 
 // Evidence notes (checked 2026-12-03). Shown in front of the live-check text.
 const NOTES: Record<string, string> = {
+  "JoshHub backup (Render, free web service)": "Render service joshhub-backup (not suspended); free tier sleeps when idle, so not probed",
+  "AssetFlow backup (Render, free web service)": "Render service assetflow-backup; free tier sleeps when idle, so not probed",
+  "Parris Dubbo Mover app (Render, free web service)": "Render service ParrisDubboMoverApp-Main; free tier sleeps when idle, so not probed",
+  "DadLAN Subnet Lab (Render static)": "Render static site dadlan-subnet-lab",
   "Costochondritis, Gluten, Dairy & Pain Flares (research site)": "2026-06-28, recovered from the 2026-06-29 HTML archive (all 10 sites decoded, sha256 verified), local copy in the private recovery zip; not browser-tested; sha256 bb31f22a",
   "Daily Management Plan": "2026-06-29, recovered from the 2026-06-29 HTML archive (all 10 sites decoded, sha256 verified), local copy in the private recovery zip; not browser-tested; sha256 dd06ef48",
   "Diet & Chest-Wall Pain Evidence Review": "2026-06-29, recovered from the 2026-06-29 HTML archive (all 10 sites decoded, sha256 verified), local copy in the private recovery zip; not browser-tested; sha256 212ff7b5",
