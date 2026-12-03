@@ -43,3 +43,23 @@ test("station observations reject invalid dates, flagged weather, and duplicate-
  const archive = await updateObservedArchive(null, seed, now, async () => { throw Error("offline"); });
  assert.deepEqual(archive.series, seed);
 });
+
+test("IVI uses the verified workbook during outages and refreshes only complete releases", async () => {
+ const {updateIviArchive} = await import("./ivi-history.mjs");
+ let calls = 0;
+ const outage = async () => { calls++; throw Error("blocked"); };
+ const seed = await updateIviArchive(null, now, outage);
+ assert.equal(seed.series["ivi-ads"].length, 198);
+ assert.equal(seed.series["ivi-ads"].at(-1).n, 1376);
+ assert.equal(seed.series["ivi-index"].at(-1).n, 253.2);
+ assert.deepEqual(await updateIviArchive(seed, now, outage), seed);
+ assert.equal(calls, 1);
+ const nextDay = now + 86400000;
+ const stale = await updateIviArchive(seed, nextDay, async () => ({
+  "ivi-ads": seed.series["ivi-ads"].slice(0, -1), "ivi-index": seed.series["ivi-index"].slice(0, -1)
+ }));
+ assert.deepEqual(stale.series, seed.series);
+ const fresh = await updateIviArchive(seed, nextDay, async () => seed.series);
+ assert.equal(fresh.checked, "2026-12-04");
+ assert.equal(environmentSeries(fresh, "dubbo_ivi").length, 2);
+});
