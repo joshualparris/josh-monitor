@@ -397,6 +397,10 @@ export function bushfire() {
     ]);
     if(!inc.res.ok||!Array.isArray(inc.body?.features))return bad(inc.res.status,"RFS incident feed");
     const feats: any[] = inc.body.features;
+    const councils = feats.map(f => typeof f?.properties?.description === "string"
+      ? /COUNCIL AREA:\s*([^<]*)/i.exec(f.properties.description)?.[1].trim().toLowerCase()
+      : undefined);
+    const localCount = councils.every(Boolean) ? councils.filter(c => c === "narromine").length : null;
     const hav = (la: number, lo: number) => { const r = Math.PI / 180, dLa = (la - NARROMINE.lat) * r, dLo = (lo - NARROMINE.lng) * r; const a = Math.sin(dLa / 2) ** 2 + Math.cos(NARROMINE.lat * r) * Math.cos(la * r) * Math.sin(dLo / 2) ** 2; return 12742 * Math.asin(Math.sqrt(a)); };
     const pts = (g: any): [number, number] | null => { const c = g?.type === "Point" ? g.coordinates : g?.geometries?.find((x: any) => x.type === "Point")?.coordinates; return c ? [c[1], c[0]] : null; };
     const dists = feats.map((f) => { const p = pts(f.geometry); return p ? hav(p[0], p[1]) : Infinity; });
@@ -414,6 +418,7 @@ export function bushfire() {
         { label: "Tomorrow", value: tag("DangerLevelTomorrow") },
         { label: "Total fire ban today", value: ban },
         { label: "Major incidents in NSW", value: feats.length },
+        ...(localCount === null ? [] : [{ label: "Major incidents in Narromine LGA", value: localCount }]),
         { label: "Nearest incident", value: Number.isFinite(near) ? `${Math.round(near)} km` : "n/a" },
       ],
     };

@@ -66,8 +66,8 @@ function renderOverview(){
 function renderGroupScope(rows,prefix){return renderGroups(rows,groupOrder(rows),Date.now(),prefix==="public-"?"Public":"Private · unlocked").replaceAll('id="group-', 'id="'+prefix+'group-');}
 function renderPublic(){byId("out").innerHTML=renderGroupScope(scope().pub,"public-");}
 function renderHistory(){
- const defs=[["temp_c","Outdoor temperature","°C"],["humidity","Outdoor humidity","% RH"],["aqi","Air quality","AQI"],["burrendong_pct","Burrendong dam","%"],["windamere_pct","Windamere dam","%"],["fire_incidents","NSW major fire incidents","count"]];
- const charts=defs.map(([key,label,unit])=>({key,label,series:normalizeTimedRows(historyData?.points,key,unit,"sampled",label+" · Monitor samples"),archive:[...weatherSeries(historyData?.weatherArchive,key),...environmentSeries(historyData?.environmentArchive,key)]})).filter(x=>x.series||x.archive.length);
+ const defs=[["temp_c","Outdoor temperature","°C"],["humidity","Outdoor humidity","% RH"],["aqi","Air quality","AQI"],["burrendong_pct","Burrendong dam","%"],["windamere_pct","Windamere dam","%"],["fire_incidents","NSW major fire incidents","count"],["dubbo_air","Dubbo observed air quality","µg/m³"],["dubbo_temp","Dubbo Airport observed temperature","°C"],["dubbo_rain","Dubbo Airport observed rainfall","mm"]];
+ const charts=defs.map(([key,label,unit])=>({key,label,series:normalizeTimedRows(historyData?.points,key,unit,"sampled",label+" · Monitor samples"),archive:[...weatherSeries(historyData?.weatherArchive,key),...environmentSeries(historyData?.environmentArchive,key),...environmentSeries(historyData?.observedArchive,key)]})).filter(x=>x.series||x.archive.length);
  historyCards=charts.map(({key,label,series,archive})=>{
  const all=[...(series?[series]:[]),...archive],latest=Math.max(...all.flatMap(s=>s.points.filter(p=>p.n!==null).map(p=>p.at)));
  const display=series??archive.find(s=>s.kind==="hourly")??archive[0];

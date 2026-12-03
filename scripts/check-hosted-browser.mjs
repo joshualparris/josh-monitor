@@ -30,6 +30,11 @@ try{
  {const card=page.locator('[data-card-id="history-fire_incidents"]');await card.locator(".analytical-chart").first().scrollIntoViewIfNeeded();assert.match(await card.textContent(), /archived Narromine LGA snapshots/);}
  {const card=page.locator('[data-card-id="history-burrendong_pct"]');await card.locator(".analytical-chart").first().scrollIntoViewIfNeeded();assert.match(await card.textContent(), /monthly mean of available BOM daily volumes/);}
  {const card=page.locator('[data-card-id="history-windamere_pct"]');await card.locator(".analytical-chart").first().scrollIntoViewIfNeeded();assert.match(await card.textContent(), /monthly mean of available BOM daily volumes/);}
+ for (const [key, pattern] of [["dubbo_air", /Dubbo observed PM2.5/], ["dubbo_temp", /Dubbo Airport observed maximum temperature/], ["dubbo_rain", /Dubbo Airport observed rainfall/]]) {
+  const card = page.locator('[data-card-id="history-' + key + '"]');
+  for (const chart of await card.locator(".analytical-chart").all()) await chart.scrollIntoViewIfNeeded();
+  assert.match(await card.textContent(), pattern);
+ }
  assert.equal(moduleRequests,0,"Published page must not fetch independently cached JS modules");
  assert.equal(errors.length,0,"Published page has JavaScript errors");
  console.log("Hosted browser verified exact revision, real public cards, navigation, private lock and zero independent module requests.");
