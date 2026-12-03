@@ -95,7 +95,7 @@ JoshHub remains the canonical super app; Josh Monitor remains the monitoring pro
 
 ### P2 — quality, customisation and sustained monitoring (38–48)
 
-**Implementation status: 4 complete, 7 partial.** [Latest quality evidence](QUALITY_EVIDENCE_2026-12-03.md). [Passing interaction tests](https://github.com/joshualparris/josh-monitor/actions/runs/47042264169); [versioned design specification](DESIGN_SPEC_V1.md). No owner-device or screen-reader certification implied.
+**Implementation status: 5 complete, 6 partial.** [Latest quality evidence](QUALITY_EVIDENCE_2026-12-03.md). [Passing interaction tests](https://github.com/joshualparris/josh-monitor/actions/runs/47042264169); [versioned design specification](DESIGN_SPEC_V1.md). No owner-device or screen-reader certification implied.
 
 - [x] 38. Persist bounded private historical series under encryption with timestamps, retention and source IDs; separate public history allowlist, no new personal-data exposure.
 - [x] 39. Compare prior equivalent intervals, show delta and sample coverage only if supported; configurable meaningful targets with source/meaning.
@@ -104,7 +104,7 @@ JoshHub remains the canonical super app; Josh Monitor remains the monitoring pro
 - [ ] 42. Responsive testing across all card classes with realistic synthetic long texts, 320/390/768/1280/1920 widths, 200%/400% zoom, portrait/landscape. **Partial:** all seven viewport tests passed with long synthetic text; 200% CSS zoom passed, 400% did not. Native browser zoom still requires verification.
 - [ ] 43. WCAG 2.2 AA review: 4.5:1 normal text, 3:1 large text/essential visual contrast where applicable, no colour-only status, 24 CSS px minimum target or spacing exception, keyboard, screen reader, reduced motion. **Partial:** Theme contrast token pairs checked, larger focus/touch controls, semantic table and status text added. Full WCAG review including screen reader remains outstanding.
 - [ ] 44. Automated axe checks plus manual keyboard, NVDA/VoiceOver and touch testing; automated success alone is not conformance. **Partial:** four axe states passed, keyboard interaction and emulated Android touch passed; actual NVDA/VoiceOver and human touch checks outstanding.
-- [ ] 45. Screenshot visual regression in light/dark, locked/unlocked, empty/stale/error; synthetic fixture only. **Partial:** eight synthetic screenshot states captured and baseline committed; repeat regression and human visual review pending.
+- [x] 45. Screenshot visual regression in light/dark, locked/unlocked, empty/stale/error; synthetic fixture only. **Evidence:** eight synthetic states captured, baseline committed, repeat regression matched all eight hashes. Human visual review remains part of 47–48.
 - [ ] 46. Measure load/interaction responsiveness on older laptop and Android; lazy render offscreen charts, dispose listeners, limit datasets; locally bundle pinned dependencies, verify license notices and CSP. **Partial:** bounded series and locally bundled code; emulated Pixel 7 4x CPU throttling measured. Unstable offscreen paint optimisation removed; physical device testing and true lazy rendering still open.
 - [ ] 47. Task-based usability benchmark: locate critical issue within proposed 5 seconds, latest room reading within 10 seconds, compare a week of sleep within 30 seconds; repeat with owner, record completion/errors, adjust targets. **Partial:** Automated task timing harness and owner review protocol added. Actual human timing and feedback remain outstanding.
 - [ ] 48. Versioned design spec and regression gate; score again against the same rubric after real user review. No claim of 90/100 before evidence. **Partial:** Versioned design spec and automated gate added. Owner review and evidence-based re-score remain outstanding.
@@ -115,7 +115,7 @@ Apache ECharts — strongest candidate for Monitor interactive explorer: dataset
 
 ## Acceptance and next step
 
-First implement P0 with tests, then navigation/design tokens, then an ECharts prototype and typed series contract, then card-by-card domain redesign. Do not change unrelated data collectors or duplicate JoshHub registry. Document decisions and measure baseline before claiming improvement. The original baseline above remains a historical research checkpoint. P0 and navigation/design P1 record 22 of 24 complete. Analytical P1 records 10 of 13 complete. P2 records 4 of 11 complete; overall 36 of 48 complete and 12 partial. Partial requirements remain open until their stated gaps are resolved.
+First implement P0 with tests, then navigation/design tokens, then an ECharts prototype and typed series contract, then card-by-card domain redesign. Do not change unrelated data collectors or duplicate JoshHub registry. Document decisions and measure baseline before claiming improvement. The original baseline above remains a historical research checkpoint. P0 and navigation/design P1 record 22 of 24 complete. Analytical P1 records 10 of 13 complete. P2 records 5 of 11 complete; overall 37 of 48 complete and 11 partial. Partial requirements remain open until their stated gaps are resolved.
 
 
 ## Owner correction — 2026-12-03
