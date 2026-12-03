@@ -79,7 +79,7 @@ JoshHub remains the canonical super app; Josh Monitor remains the monitoring pro
 
 - [ ] 25. Trial Apache ECharts (Apache-2.0) modular local bundle for plain JS Monitor; keep existing Recharts (MIT) in React JoshHub. Use same semantic chart schema; decide after measured prototype, do not load multiple engines without need.
 - [ ] 26. Common chart palette, axes, labels, tooltips, units, empty states and descriptions; render accessible data table alongside each chart.
-- [ ] 27. Time selector 24h/7d/30d/90d/custom, constrained by actual data coverage; disable unavailable periods.
+- [ ] 27. Time selector 24h/7d/30d/90d/custom, constrained by actual data coverage; disable unavailable periods. **Partial:** shared calendar hour/day/week/month/year navigation is deployed; missing periods explicitly labelled, arbitrary custom ranges and 90-day preset remain open.
 - [ ] 28. Interactive chart hover, touch and keyboard point inspection; accessible exact values; zoom/reset and expand to full detail.
 - [ ] 29. Shared time cursor for aligned climate/sleep/heart rate and infrastructure series only when real aligned data exists.
 - [ ] 30. Use small multiples rather than mixing incompatible units; separate °C, RH, BPM and HRV.
@@ -93,7 +93,7 @@ JoshHub remains the canonical super app; Josh Monitor remains the monitoring pro
 
 ### P2 — quality, customisation and sustained monitoring (38–48)
 
-- [ ] 38. Persist bounded private historical series under encryption with timestamps, retention and source IDs; separate public history allowlist, no new personal-data exposure.
+- [x] 38. Persist bounded private historical series under encryption with timestamps, retention and source IDs; separate public history allowlist, no new personal-data exposure.
 - [ ] 39. Compare prior equivalent intervals, show delta and sample coverage only if supported; configurable meaningful targets with source/meaning.
 - [ ] 40. Annotations for source outages/updates and chart gaps; correlations labelled descriptive, not causal.
 - [ ] 41. Searchable/sortable deployment evidence table with filters, pagination, direct links, check date and status explanation.

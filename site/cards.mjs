@@ -76,7 +76,7 @@ export function renderHistorical(card,selected){
  const latest=h.captures.at(-1);
  const records=latest?'<details class="history-captures" '+(!charts?'open':'')+'><summary>Captured dashboard readings ('+h.captures.length+')</summary><p class="sub">Capture time is not necessarily measurement time. Rolling totals and status refer to that captured snapshot.</p><label>Choose captured time <select data-capture-select>'+h.captures.map((r,i)=>'<option value="'+i+'"'+(i===h.captures.length-1?' selected':'')+'>'+esc(fullDate.format(r.at))+'</option>').join("")+'</select></label><div data-capture-body>'+renderCapture(latest)+'</div></details>':"";
  const empty=!charts&&!latest?'<p class="history-empty">No recorded data for this period.'+(selected.period==="hour"&&h.measurement?' This source reports daily values, not hourly readings.':'')+'</p>':"";
- return nav+charts+records+empty+(h.available?'<p class="sub">Native source history is shown only where recorded. No estimates or backfilled zeroes.</p>':'');
+ return nav+charts+records+empty+(h.available?'<p class="sub">Source history is shown only where available. Weather-model estimates are explicitly labelled; no fabricated readings or backfilled zeroes.</p>':'');
 }
 export function renderCapture(r){
  if(!r)return '<p class="sub">No capture selected.</p>';
