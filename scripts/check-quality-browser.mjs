@@ -30,7 +30,7 @@ try{
  let t=performance.now();await ready(page);report.performance.lockedLoadMs=performance.now()-t;
  await page.locator("#theme").selectOption("light");await shot(page,"light-locked-stale");await axe(page,"light-locked");
  t=performance.now();await unlock(page);report.performance.unlockMs=performance.now()-t;await shot(page,"light-unlocked");await axe(page,"light-unlocked");
- t=performance.now();await page.locator("#overview-content").getByText("Critical security fixture",{exact:true}).waitFor();report.taskTimings.findCriticalMs=performance.now()-t;
+ t=performance.now();await page.locator("#source-issues summary").click();await page.locator("#overview-content").getByText("Critical security fixture",{exact:true}).waitFor();report.taskTimings.findCriticalMs=performance.now()-t;
  t=performance.now();await page.locator("#search-cards").fill("inkbird");await page.locator('[data-card-id="inkbird"] .kpi strong').first().waitFor();report.taskTimings.officeReadingMs=performance.now()-t;await page.locator("#clear-filters").click();
  t=performance.now();await page.locator("#search-cards").fill("Fitbit sleep");const sc=page.locator('[data-card-id="fitbit-sleep"] [data-chart-range]').first();await sc.selectOption("7d");assert.match(await page.locator('[data-card-id="fitbit-sleep"] [data-period-comparison]').first().innerText(),/delta/);report.taskTimings.compareSleepWeekMs=performance.now()-t;await page.locator("#clear-filters").click();
  await page.locator("#theme").selectOption("dark");await shot(page,"dark-unlocked");await axe(page,"dark-unlocked");

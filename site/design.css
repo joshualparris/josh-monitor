@@ -94,3 +94,6 @@ button,select,input:not([type=checkbox]):not([type=range]),summary{min-height:28
 
 /* Long labels wrap; horizontal scrolling is confined to explicit data tables. */
 .estate-filters input,.estate-filters select{width:100%;min-width:0}.quality-target input{max-width:100%}.chart-table .table-scroll{max-height:320px}.analytical-chart.chart-expanded .table-scroll{max-height:45vh}.analytical-controls label{min-width:0}.capture-state{min-width:12px}.skip-link:focus-visible{z-index:100}.chart-inspection input[type=range]{min-height:28px}.filter-actions label{min-height:28px}.filter-actions input[type=checkbox]{width:18px;height:18px}.view-controls select{max-width:100%}
+
+/* Ensure chart disclosure and range controls meet the touch-size threshold. */
+.analytical-chart summary,.chart-table summary,.quality-target summary,.quality-annotations summary{display:block;min-height:32px;padding:6px 4px;line-height:20px}.chart-inspection input[type=range]{display:block;min-height:32px;height:32px;margin:4px 0;width:100%;box-sizing:border-box}
