@@ -52,6 +52,7 @@ async function connectedAccountCards(): Promise<any[]> {
     add("elevenagents","ElevenLabs voice agents (owned)","Personal",[["agents","Owned agents"],["calls7d","Calls in last 7 days"]]);
     add("gmailTopics","Gmail activity (subject matches, 30 days)","Personal",[["receipts30d","Receipt, invoice or order-confirmation messages"],["delivery30d","Tracking, shipment or delivery messages"],["subscriptions30d","Subscription or renewal messages"]]);
     add("railwayDeployments","Railway services and recent deployments","Hosting",[["services","Services"],["environments","Environments"],["recentDeployments","Recent deployment records (up to 20)"],["recentSuccessful","Successful in returned deployment records"],["recentFailedOrCrashed","Failed or crashed in returned records"]]);
+    add("healthSync","HealthLens database and sync freshness","Personal",[["dailyRows","Daily summary rows"],["climateRows","Bedroom climate rows"],["reportRows","Private report rows"],["importRows","Health sync import rows"],["climateAgeHours","Climate age at reading (hours)"],["reportAgeHours","Report age at reading (hours)"]]);
     return cards;
   } catch { console.warn("Connected account aggregate feed unavailable"); return []; }
 }
