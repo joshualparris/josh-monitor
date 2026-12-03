@@ -49,6 +49,7 @@ async function connectedAccountCards(): Promise<any[]> {
     add("drive","Google Drive (My Drive root)","Personal",[["rootItems","Direct root items"],["rootFolders","Direct root folders"],["rootModified7d","Root items modified in last 7 days"]]);
     add("render","Render service estate","Hosting",[["services","Services"],["suspended","Suspended"],["notSuspended","Not suspended (not an uptime test)"],["staticSites","Static sites"],["webServices","Web services"]]);
     add("tasks","ChatGPT scheduled tasks","Personal",[["active","Enabled tasks"],["upcoming","Enabled tasks with a next run"]]);
+    add("elevenagents","ElevenLabs voice agents (owned)","Personal",[["agents","Owned agents"],["calls7d","Calls in last 7 days"]]);
     return cards;
   } catch { console.warn("Connected account aggregate feed unavailable"); return []; }
 }
