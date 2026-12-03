@@ -77,19 +77,21 @@ JoshHub remains the canonical super app; Josh Monitor remains the monitoring pro
 
 ### P1 — analytical graph upgrade (25–37)
 
-- [ ] 25. Trial Apache ECharts (Apache-2.0) modular local bundle for plain JS Monitor; keep existing Recharts (MIT) in React JoshHub. Use same semantic chart schema; decide after measured prototype, do not load multiple engines without need.
-- [ ] 26. Common chart palette, axes, labels, tooltips, units, empty states and descriptions; render accessible data table alongside each chart.
-- [ ] 27. Time selector 24h/7d/30d/90d/custom, constrained by actual data coverage; disable unavailable periods. **Partial:** shared calendar hour/day/week/month/year navigation is deployed; missing periods explicitly labelled, arbitrary custom ranges and 90-day preset remain open.
-- [ ] 28. Interactive chart hover, touch and keyboard point inspection; accessible exact values; zoom/reset and expand to full detail.
-- [ ] 29. Shared time cursor for aligned climate/sleep/heart rate and infrastructure series only when real aligned data exists.
-- [ ] 30. Use small multiples rather than mixing incompatible units; separate °C, RH, BPM and HRV.
-- [ ] 31. Inkbird: temperature/humidity trends, min/max band from actual aggregates, sample counts, gaps, age, daily ranges; optional battery/dew point only if supplied.
-- [ ] 32. Health: source-separated sleep bars, RHR and HRV lines, weight trend, sleep duration distribution, steps and source coverage; no diagnosis or unsupported causal claim.
-- [ ] 33. Finance: monthly grouped bars actual vs planned, variance with diverging zero baseline, scope/date labels; historical snapshot vs live banking distinct.
-- [ ] 34. Projects/tasks: sorted horizontal priority bars, status partition and explicit denominator/other; avoid false backlog completion claims.
-- [ ] 35. Fleet/hosting: availability status timeline, latency trends and endpoint state table; distinguish protected response from outage and suspended from down.
-- [ ] 36. GitHub/security: actionable severity bars, filtered issue table, dated history when retained; no inferred alert trajectory.
-- [ ] 37. Add calendar load bars, inbox counts, API usage and provider counters with dates; distributions/heatmaps only when source samples warrant them.
+**Implementation status (2026-12-03): 9 complete, 4 partial.** [Analytical implementation](https://github.com/joshualparris/josh-monitor/commit/9efd79f4cc5e455bea58ff6fdca84da34922593b), [production build, deploy and hosted verification](https://github.com/joshualparris/josh-monitor/actions/runs/47039809269), [passing synthetic Chromium interaction and responsive checks](https://github.com/joshualparris/josh-monitor/actions/runs/47039895749), [measured ECharts benchmark](https://github.com/joshualparris/josh-monitor/actions/runs/47039809264). The existing renderer is retained (10,188 vs 190,946 compressed bytes; median 5.6 vs 21.3 ms for a 720-point synthetic fixture); no second engine is loaded in production, and JoshHub Recharts is unchanged. Checked items indicate implemented scope, not guaranteed historical availability or independent verification of the owner's unlocked data. See [implementation notes](P1_ANALYTICS.md).
+
+- [x] 25. Trial Apache ECharts (Apache-2.0) modular local bundle for plain JS Monitor; keep existing Recharts (MIT) in React JoshHub. Use same semantic chart schema; decide after measured prototype, do not load multiple engines without need.
+- [ ] 26. Common chart palette, axes, labels, tooltips, units, empty states and descriptions; render accessible data table alongside each chart. **Partial:** Shared time-series styles, units, axes, point inspection and accessible tables deployed. Remaining: dedicated accessible data tables for every categorical comparison chart and full accessibility review.
+- [x] 27. Time selector 24h/7d/30d/90d/custom, constrained by actual data coverage; disable unavailable periods.
+- [x] 28. Interactive chart hover, touch and keyboard point inspection; accessible exact values; zoom/reset and expand to full detail.
+- [x] 29. Shared time cursor for aligned climate/sleep/heart rate and infrastructure series only when real aligned data exists.
+- [x] 30. Use small multiples rather than mixing incompatible units; separate °C, RH, BPM and HRV.
+- [x] 31. Inkbird: temperature/humidity trends, min/max band from actual aggregates, sample counts, gaps, age, daily ranges; optional battery/dew point only if supplied.
+- [x] 32. Health: source-separated sleep bars, RHR and HRV lines, weight trend, sleep duration distribution, steps and source coverage; no diagnosis or unsupported causal claim.
+- [x] 33. Finance: monthly grouped bars actual vs planned, variance with diverging zero baseline, scope/date labels; historical snapshot vs live banking distinct.
+- [x] 34. Projects/tasks: sorted horizontal priority bars, status partition and explicit denominator/other; avoid false backlog completion claims.
+- [ ] 35. Fleet/hosting: availability status timeline, latency trends and endpoint state table; distinguish protected response from outage and suspended from down. **Partial:** Captured status timelines, measured median HTTP latency for responding endpoints, endpoint evidence and protected/unknown distinctions deployed. Remaining: per-endpoint retained availability and latency histories, complete fleet state history and explicit suspended-state history.
+- [ ] 36. GitHub/security: actionable severity bars, filtered issue table, dated history when retained; no inferred alert trajectory. **Partial:** Reported severity counts, repository filter and captured numeric alert history deployed where available. Remaining: individual actionable issue records with direct alert links and complete alert coverage.
+- [ ] 37. Add calendar load bars, inbox counts, API usage and provider counters with dates; distributions/heatmaps only when source samples warrant them. **Partial:** Dated numeric connector snapshots, scheduled-hours bars when available, inbox and provider counters, API usage support. Remaining: daily calendar breakdown and verification of complete live source coverage; no fabricated historical readings.
 
 ### P2 — quality, customisation and sustained monitoring (38–48)
 
@@ -111,7 +113,7 @@ Apache ECharts — strongest candidate for Monitor interactive explorer: dataset
 
 ## Acceptance and next step
 
-First implement P0 with tests, then navigation/design tokens, then an ECharts prototype and typed series contract, then card-by-card domain redesign. Do not change unrelated data collectors or duplicate JoshHub registry. Document decisions and measure baseline before claiming improvement. The original baseline above remains a historical research checkpoint. P0 and navigation/design P1 now record 22 of 24 complete; the two partial items and analytical graph/P2 work remain open.
+First implement P0 with tests, then navigation/design tokens, then an ECharts prototype and typed series contract, then card-by-card domain redesign. Do not change unrelated data collectors or duplicate JoshHub registry. Document decisions and measure baseline before claiming improvement. The original baseline above remains a historical research checkpoint. P0 and navigation/design P1 record 22 of 24 complete. Analytical P1 records 9 of 13 complete. Including P2 item 38, the checklist has 32 of 48 complete, 6 partial, and 10 remaining unchecked P2 items. Partial requirements remain open until their stated gaps are resolved.
 
 
 ## Owner correction — 2026-12-03
