@@ -75,7 +75,7 @@ const E_: E[] = [
   ["Gaming & creative", "Alfie's D&D / RPG continuity / Crawler Ledger (historical)", null, null, null],
 ];
 
-export type DashRow = { cat: string; name: string; url?: string; live: "up" | "locked" | "down" | "repo" | "missing" | "none"; note: string; ms?: number };
+export type DashRow = { cat: string; name: string; url?: string; repoUrl?: string; live: "up" | "locked" | "down" | "repo" | "missing" | "none"; note: string; ms?: number };
 
 async function site(url: string) {
   const t = Date.now();
@@ -97,19 +97,27 @@ async function repo(full: string) {
     const j: any = await r.json();
     const days = Math.floor((Date.now() - new Date(j.pushed_at).getTime()) / 864e5);
     const age = days < 1 ? "today" : days < 60 ? `${days} d ago` : `${Math.round(days / 30)} mo ago`;
-    return { live: "repo" as const, note: `${j.archived ? "archived, " : ""}${j.private ? "private, " : ""}last push ${age}${j.open_issues_count ? `, ${j.open_issues_count} open` : ""}`, days, archived: !!j.archived };
+    const pages = j.has_pages ? `https://${full.split("/")[0].toLowerCase()}.github.io/${full.split("/")[1]}/` : undefined;
+    return { live: "repo" as const, home: (j.homepage as string) || undefined, pages, note: `${j.archived ? "archived, " : ""}${j.private ? "private, " : ""}last push ${age}${j.open_issues_count ? `, ${j.open_issues_count} open` : ""}`, days, archived: !!j.archived };
   } catch { return { live: "down" as const, note: "GitHub unreachable" }; }
 }
 
 export async function probeDashboards(): Promise<{ rows: DashRow[]; summary: string }> {
   const rows: DashRow[] = await Promise.all(E_.map(async ([cat, name, url, rp, link]) => {
-    const href = url ?? (rp ? GH + rp : link ?? undefined);
-    if (url) { const s = await site(url); const g = rp ? await repo(rp) : null; return { cat, name, url: href, live: s.live, note: s.note + (g ? "; " + g.note : ""), ms: (s as any).ms }; }
-    if (rp) { const g = await repo(rp); return { cat, name, url: href, live: g.live, note: g.note }; }
-    return { cat, name, url: href, live: "none" as const, note: link ? "link only (inside another repo)" : "no link yet (historical or local)" };
+    const g: any = rp ? await repo(rp) : null;
+    const repoUrl = rp ? GH + rp : undefined;
+    // The live site: explicit URL, else the repo's homepage, else its GitHub Pages address.
+    const siteUrl = url ?? g?.home ?? g?.pages ?? null;
+    if (siteUrl) {
+      const st = await site(siteUrl);
+      return { cat, name, url: siteUrl, repoUrl, live: st.live, note: st.note + (g ? "; " + g.note : ""), ms: (st as any).ms };
+    }
+    if (g) return { cat, name, url: repoUrl, repoUrl, live: g.live, note: g.live === "repo" ? "no live site found, repo only; " + g.note : g.note };
+    return { cat, name, url: link ?? undefined, live: "none" as const, note: link ? "link only (inside another repo)" : "no link yet (historical or local)" };
   }));
   const c = (f: (r: DashRow) => boolean) => rows.filter(f).length;
-  const live = c((r) => r.live === "up" || r.live === "locked" || r.live === "repo");
+  const sites = c((r) => r.live === "up" || r.live === "locked");
   const bad = c((r) => r.live === "down" || r.live === "missing");
-  return { rows, summary: `${rows.length} dashboards · ${live} live · ${bad} down or missing · ${c((r) => r.live === "none")} no link` };
+  const repoOnly = c((r) => r.live === "repo");
+  return { rows, summary: `${rows.length} dashboards · ${sites} live sites · ${repoOnly} repo only · ${bad} down or missing · ${c((r) => r.live === "none")} no link` };
 }
