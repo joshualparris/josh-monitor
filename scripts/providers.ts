@@ -12,7 +12,7 @@ export interface Metric {
   /** optional 0-100 for a progress bar */
   pct?: number;
   numeric?: number;
-  series?: {label:string;unit:string;kind:string;points:{at:number;n:number|null}[]};
+  series?: {label:string;unit:string;kind:string;points:{at:number;n:number|null;lo?:number;hi?:number;samples?:number}[]};
   parts?: {label:string;value:number}[];
 }
 
@@ -91,7 +91,8 @@ export function action1() {
       getJson(`${base}/endpoints/managed/${orgId}?limit=500`, { headers }),
       getJson(`${base}/vulnerabilities/${orgId}?limit=200`, { headers }).catch(() => null),
     ]);
-    const items: any[] = eps.body?.items ?? [];
+    if(!eps.res.ok||!Array.isArray(eps.body?.items))return bad(eps.res.status,"Managed endpoints");
+    const items: any[] = eps.body.items;
     const total = items.length;
     const online = items.filter((e) => String(e.status ?? "").toLowerCase() === "connected").length;
     const reboot = items.filter((e) => String(e.reboot_required ?? "").toLowerCase() === "yes").length;
@@ -461,21 +462,22 @@ export function github() {
       ]);
       const last = run?.body?.workflow_runs?.[0];
       const alerts: any[] = Array.isArray(al?.body) ? (al!.body as any) : [];
-      return { name: r.full_name as string, failing: last?.conclusion === "failure" && Date.now() - new Date(last.created_at).getTime() < 14 * 864e5, crit: alerts.filter((a) => a.security_advisory?.severity === "critical").length, high: alerts.filter((a) => a.security_advisory?.severity === "high").length };
+      return { name:r.full_name as string, failing:last?.conclusion==="failure"&&Date.now()-new Date(last.created_at).getTime()<14*864e5, alertCoverage:al?.res.ok===true&&Array.isArray(al.body), ciCoverage:run?.res.ok===true&&Array.isArray(run.body?.workflow_runs), truncated:alerts.length>=100, crit:alerts.filter(a=>a.security_advisory?.severity==="critical").length,high:alerts.filter(a=>a.security_advisory?.severity==="high").length,medium:alerts.filter(a=>a.security_advisory?.severity==="medium").length,low:alerts.filter(a=>a.security_advisory?.severity==="low").length };
     }));
     const failing = rows.filter((r) => r.failing);
-    const crit = rows.reduce((n, r) => n + r.crit, 0), high = rows.reduce((n, r) => n + r.high, 0);
+    const crit=rows.reduce((n,r)=>n+r.crit,0),high=rows.reduce((n,r)=>n+r.high,0),covered=rows.filter(r=>r.alertCoverage).length,ciCovered=rows.filter(r=>r.ciCoverage).length,partial=covered<rows.length||ciCovered<rows.length||rows.some(r=>r.truncated);
     return {
-      status: (failing.length || crit ? "warn" : "ok") as Status,
-      summary: `${failing.length} repos with failing CI · ${crit} critical / ${high} high alerts`,
+      status: (failing.length || crit || partial ? "warn" : "ok") as Status,
+      summary: `${failing.length} observed failing CI · ${covered?crit+" critical / "+high+" high alerts":"alerts unavailable"} · ${covered}/${rows.length} repos returned alerts${partial?" (partial scope)":""}`,
       metrics: [
         { label: "Repos checked", value: rows.length },
         { label: "Open issues & pull requests (checked repos)", value: list.reduce((n,r)=>n+(Number.isFinite(r.open_issues_count)?r.open_issues_count:0),0) },
         { label: "Checked repos pushed in last 7 days", value: list.filter(r=>Number.isFinite(Date.parse(r.pushed_at))&&Date.now()-Date.parse(r.pushed_at)<=7*864e5).length },
         { label: "Checked private repos", value: list.filter(r=>r.private===true).length },
         { label: "Failing CI (default branch)", value: failing.length ? failing.slice(0, 6).map((r) => r.name.split("/")[1]).join(", ") : "none" },
-        { label: "Critical Dependabot alerts", value: crit },
-        { label: "High Dependabot alerts", value: high },
+        {label:"Repos with alert response",value:covered}, {label:"Repos with CI response",value:ciCovered}, {label:"Alert responses capped at 100",value:rows.filter(r=>r.truncated).length},
+        ...(covered?[{label:"Critical Dependabot alerts",value:crit},{label:"High Dependabot alerts",value:high},{label:"Medium Dependabot alerts",value:rows.reduce((n,r)=>n+r.medium,0)},{label:"Low Dependabot alerts",value:rows.reduce((n,r)=>n+r.low,0)}]:[]),
+        ...rows.filter(r=>r.alertCoverage&&(r.crit||r.high||r.medium||r.low)).map(r=>({label:"Security · "+r.name,value:`${r.crit} critical · ${r.high} high · ${r.medium} medium · ${r.low} low${r.truncated?" · capped":""}`})),
       ],
     };
   });
@@ -555,12 +557,14 @@ export function withings() {
     const nights = new Map<string, { total: number; segs: number; best: any }>();
     for (const r of raw) {
       const n = nights.get(r.date) ?? { total: 0, segs: 0, best: null };
-      const t = r.data?.total_sleep_time ?? 0;
+      const t = r.data?.total_sleep_time;
+      if(typeof r.date!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(r.date)||typeof t!=="number"||!Number.isFinite(t)||t<0||t>86400)continue;
       n.total += t; n.segs += 1;
       if (!n.best || t > (n.best.data?.total_sleep_time ?? 0)) n.best = r;
       nights.set(r.date, n);
     }
     const dates = [...nights.keys()].sort();
+    if(!dates.length)return {status:"warn" as Status,summary:"No valid sleep-mat measurement",metrics:[]};
     const series = dates.map((dte) => ({ date: dte, data: { ...(nights.get(dte)!.best.data ?? {}), total_sleep_time: nights.get(dte)!.total }, segs: nights.get(dte)!.segs }));
     const last: any = series[series.length - 1];
     const d = last.data ?? {};
@@ -579,6 +583,7 @@ export function withings() {
         { label: "Time to fall asleep", value: d.durationtosleep != null ? `${Math.round(d.durationtosleep / 60)} min` : "n/a" },
         { label: "14-night avg sleep", value: hm(avg("total_sleep_time")) },
         { label: "Nights in last 14 days", value: series.length },
+        {label:"Sleep mat nightly duration",value:series.length+" recorded dates",series:{label:"Withings sleep mat · nightly duration",unit:"h",kind:"daily",points:series.map(x=>({at:Date.parse(x.date+"T00:00:00Z"),n:x.data.total_sleep_time<=86400?x.data.total_sleep_time/3600:null}))}},
         { label: "Sleep segments last night", value: last.segs },
       ],
     };

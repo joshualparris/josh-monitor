@@ -21,7 +21,9 @@
 })();
 </script>
 <script type="module">
-import {renderGroups,renderCard,esc,lineChart,ageLabel,statusOf,timeDetails,renderHistorical,renderCapture} from "./cards.mjs";
+import {renderGroups,renderCard,esc,lineChart,drawSeries,ageLabel,statusOf,timeDetails,renderHistorical,renderCapture} from "./cards.mjs";
+import {mountAnalytics} from "./analytics.mjs";
+mountAnalytics(document,drawSeries);
 import {partitionCards,counts,states,instant,attentionModel,normalizeTimedRows,uniqueCards,finite,publicIds} from "./monitor-contract.mjs";
 import {sections,sectionOf,matchCard,cleanPrefs,defaultPrefs,sourceName,stateIcon} from "./presentation.mjs";
 import {selection,windowFor,shiftSelection,sydneyDate,sydneyHour,historicalView} from "./history-nav.mjs";

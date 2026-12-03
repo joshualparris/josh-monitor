@@ -57,10 +57,12 @@ export async function repoFeeds(): Promise<ProbeResult[]> {
   const finance = feed("feed-finance", "Household budget vs actual (snapshot)", 45, `${FIN}/${FP}`, async () => {
     const [m, when] = await Promise.all([raw(FIN, `${FP}/monthly-spending.csv`).then(csv), committed(FIN, FP)]);
     const above = m.filter((r) => Number(r.variance_aud) > 0).length;
+    const dated = (field:string) => [...new Map(m.filter(r=>/^\d{4}-(0[1-9]|1[0-2])$/.test(r.month)&&r[field]?.trim()!==""&&Number.isFinite(Number(r[field]))).map(r=>[r.month,{at:Date.parse(r.month+"-01T00:00:00Z"),n:Number(r[field])}])).values()].sort((a,b)=>a.at-b.at);
     const tot = m.reduce((a, r) => a + Number(r.variance_aud || 0), 0), lastM = m[m.length - 1];
     return {
       when, summary: `${m.length} months: ${above} above budget, net ${money(tot)} vs benchmark (historical snapshot, not live bank data)`,
       metrics: [
+        ...([["Monthly actual outflows","recorded_outflows_aud"],["Monthly budget benchmark","budget_benchmark_aud"],["Monthly variance","variance_aud"]] as const).map(([label,key])=>({label,value:"Historical monthly snapshot",series:{label,unit:"AUD",kind:"monthly",points:dated(key)}})),
         { label: "Months covered", value: `${m[0].month} to ${lastM.month}` },
         { label: "Months above budget benchmark", value: `${above} of ${m.length}`, pct: Math.round((above / m.length) * 100) },
         { label: "Net variance (sum)", value: money(tot) },
@@ -107,6 +109,7 @@ export async function repoFeeds(): Promise<ProbeResult[]> {
         { label: "Tasks in register", value: t.length },
         { label: "P0", value: pr.P0 ?? 0 }, { label: "P1", value: pr.P1 ?? 0 }, { label: "P2", value: pr.P2 ?? 0 },
         { label: "Top states", value: topState },
+        {label:"Task states (register)",value:t.length,parts:Object.entries(st).map(([label,value])=>({label:label||"Unspecified",value}))},
       ],
     };
   });

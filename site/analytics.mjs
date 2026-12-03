@@ -1,0 +1,98 @@
+// Pure model + local interactions. No network calls, storage, or synthetic readings.
+import {validateSeries,finite,instant} from "./monitor-contract.mjs";
+const DAY=86400000;
+export const ranges=[["all","All recorded",null],["24h","24h",DAY],["7d","7d",7*DAY],["30d","30d",30*DAY],["90d","90d",90*DAY]];
+export const gapMs={hourly:3600000,daily:DAY,monthly:32*DAY,sampled:90*60000};
+export const escapeHtml=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmt=new Intl.NumberFormat("en-AU",{maximumFractionDigits:2});
+const local=new Intl.DateTimeFormat("en-AU",{timeZone:"Australia/Sydney",dateStyle:"medium",timeStyle:"short"});
+const day=new Intl.DateTimeFormat("en-AU",{timeZone:"UTC",dateStyle:"medium"});
+export const formatAt=(at,kind)=>kind==="daily"||kind==="monthly"?day.format(at):local.format(at)+" Sydney";
+export function coverage(s){
+ const valid=validateSeries(s,1);if(!valid)return null;
+ const actual=valid.points.filter(p=>p.n!==null),first=actual[0].at,last=actual.at(-1).at;
+ return {first,last,count:actual.length,missing:valid.points.length-actual.length,span:last-first,extent:Math.max(0,last-first)+(s.kind==="monthly"?0:gapMs[s.kind]||0)};
+}
+export function rangeAvailable(s,ms){const c=coverage(s);return c!==null&&c.count>=2&&(ms===null||c.extent>=ms);}
+export function sliceRange(s,range,start,end){
+ const c=coverage(s);if(!c)return null;
+ let from=c.first,to=c.last;
+ if(range==="custom"){if(!Number.isFinite(start)||!Number.isFinite(end)||start>end)return null;from=start;to=end;}
+ else{const r=ranges.find(x=>x[0]===range);if(!r||!rangeAvailable(s,r[2]))return null;if(r[2]!==null)from=to-r[2]+1;}
+ const points=s.points.filter(p=>p.at>=from&&p.at<=to);
+ return validateSeries({...s,points},1);
+}
+export function gapCount(s){
+ if(!validateSeries(s,1))return 0;
+ return s.points.reduce((n,p,i)=>n+(p.n===null?1:0)+(i&&p.at-s.points[i-1].at>gapMs[s.kind]?1:0),0);
+}
+export function nearestPoint(s,at){
+ if(!validateSeries(s,1)||!Number.isFinite(at))return null;
+ return s.points.reduce((a,p)=>Math.abs(p.at-at)<Math.abs(a.at-at)?p:a);
+}
+export function rangeControls(s){
+ const c=coverage(s);if(!c)return "";
+ const opts=ranges.map(([id,label,ms])=>'<option value="'+id+'"'+(!rangeAvailable(s,ms)?' disabled':'')+'>'+label+'</option>').join("");
+ const iso=t=>new Date(t).toISOString().slice(0,10);
+ return '<div class="analytical-controls"><label>Chart period <select data-chart-range>'+opts+'<option value="custom">Custom dates</option></select></label><label data-chart-custom hidden>From (UTC date) <input type="date" data-chart-start min="'+iso(c.first)+'" max="'+iso(c.last)+'" value="'+iso(c.first)+'"></label><label data-chart-custom hidden>To (UTC date) <input type="date" data-chart-end min="'+iso(c.first)+'" max="'+iso(c.last)+'" value="'+iso(c.last)+'"></label><button type="button" data-chart-reset>Reset</button><button type="button" data-chart-expand aria-expanded="false">Expand</button></div>';
+}
+export function chartInspection(s){
+ const c=coverage(s);if(!c)return "";
+ const sampleCounts=s.points.filter(p=>p.n!==null&&Number.isSafeInteger(p.samples)&&p.samples>0);
+ const counts=sampleCounts.length===c.count?' · '+sampleCounts.reduce((n,p)=>n+p.samples,0)+' actual samples':'';
+ return '<div class="chart-inspection"><label>Inspect point <input data-chart-point type="range" min="0" max="'+(s.points.length-1)+'" step="1" value="'+(s.points.length-1)+'" aria-label="Inspect '+escapeHtml(s.label)+' point"></label><output data-chart-value aria-live="polite"></output><p class="sub">'+c.count+' recorded points · '+gapCount(s)+' gap markers'+counts+' · '+escapeHtml(formatAt(c.first,s.kind))+' – '+escapeHtml(formatAt(c.last,s.kind))+'</p></div>';
+}
+export function wrapSeries(s,drawing){
+ if(!validateSeries(s))return "";
+ return '<section class="analytical-chart" data-chart-model="'+escapeHtml(JSON.stringify(s))+'">'+rangeControls(s)+'<div data-chart-drawing>'+drawing(s)+'</div>'+chartInspection(s)+'</section>';
+}
+function currentModel(el){
+ try{const s=JSON.parse(el.dataset.chartModel),range=el.querySelector("[data-chart-range]").value;
+ return sliceRange(s,range,Date.parse(el.querySelector("[data-chart-start]").value+"T00:00:00Z"),Date.parse(el.querySelector("[data-chart-end]").value+"T23:59:59.999Z"));}catch{return null;}
+}
+export function mountAnalytics(root,drawing){
+ const show=(el,s,i,share=false)=>{
+  if(!s||!s.points[i])return;
+  const p=s.points[i],out=el.querySelector("[data-chart-value]"),input=el.querySelector("[data-chart-point]");
+  if(!out||!input)return;
+  input.value=String(i);
+  const value=p.n===null?"Missing":fmt.format(p.n)+" "+s.unit;
+  const band=finite(p.lo)&&finite(p.hi)?" · range "+fmt.format(p.lo)+"–"+fmt.format(p.hi)+" "+s.unit:"";
+  const samples=Number.isSafeInteger(p.samples)?" · "+p.samples+" samples":"";
+  out.textContent=formatAt(p.at,s.kind)+" · "+value+band+samples;
+  input.setAttribute("aria-valuetext",out.textContent);
+  const svg=el.querySelector(".chart-svg");
+  if(svg&&s.points.length>1){let cursor=svg.querySelector("[data-chart-cursor]");if(!cursor){cursor=document.createElementNS("http://www.w3.org/2000/svg","line");cursor.setAttribute("data-chart-cursor","");cursor.setAttribute("stroke","currentColor");cursor.setAttribute("stroke-dasharray","3 3");cursor.setAttribute("opacity",".7");cursor.setAttribute("y1","8");cursor.setAttribute("y2","88");svg.append(cursor);}const x=53+(p.at-s.points[0].at)/(s.points.at(-1).at-s.points[0].at)*242;cursor.setAttribute("x1",String(x));cursor.setAttribute("x2",String(x));}
+  // Exact same timestamp and granularity only, inside the same unlocked scope and visible view.
+  if(share)for(const other of root.querySelectorAll("[data-chart-model]")){if(other===el||other.closest("[hidden]")||!other.getClientRects().length||other.closest("[data-scope]")?.dataset.scope!==el.closest("[data-scope]")?.dataset.scope)continue;const os=currentModel(other);if(os?.kind===s.kind){const k=os.points.findIndex(q=>q.at===p.at&&q.n!==null);if(k>=0)show(other,os,k,false);}}
+ };
+ const refresh=el=>{const s=currentModel(el);for(const x of el.querySelectorAll("[data-chart-custom]"))x.hidden=el.querySelector("[data-chart-range]").value!=="custom";el.querySelector("[data-chart-drawing]").innerHTML=s&&validateSeries(s)?drawing(s):s?'<p class="sub">One recorded point; no trend line.</p>':'<p class="sub">No recorded data for this period.</p>';el.querySelector(".chart-inspection")?.remove();if(s){el.insertAdjacentHTML("beforeend",chartInspection(s));show(el,s,s.points.length-1);} };
+ root.addEventListener("change",e=>{const el=e.target.closest("[data-chart-model]");if(el&&e.target.matches("[data-chart-range],[data-chart-start],[data-chart-end]"))refresh(el);});
+ root.addEventListener("input",e=>{if(e.target.matches("[data-issue-filter]")){const q=e.target.value.toLowerCase();for(const row of e.target.closest("details").querySelectorAll("[data-issue-row]"))row.hidden=!row.textContent.toLowerCase().includes(q);return;}const el=e.target.closest("[data-chart-model]");if(el&&e.target.matches("[data-chart-point]"))show(el,currentModel(el),Number(e.target.value),true);});
+ root.addEventListener("click",e=>{const el=e.target.closest("[data-chart-model]");if(!el)return;const b=e.target.closest("button");if(b?.hasAttribute("data-chart-reset")){el.querySelector("[data-chart-range]").value="all";refresh(el);}if(b?.hasAttribute("data-chart-expand")){const expanded=el.classList.toggle("chart-expanded");b.setAttribute("aria-expanded",String(expanded));b.textContent=expanded?"Collapse":"Expand";} });
+ const pointer=e=>{const svg=e.target.closest(".chart-svg"),el=svg?.closest("[data-chart-model]");if(!el)return;const s=currentModel(el);if(!s||s.points.length<2)return;const rect=svg.getBoundingClientRect();if(!rect.width)return;const x=(e.clientX-rect.left)/rect.width*300,at=s.points[0].at+Math.max(0,Math.min(1,(x-53)/242))*(s.points.at(-1).at-s.points[0].at);const p=nearestPoint(s,at);if(p)show(el,s,s.points.indexOf(p),true);};
+ root.addEventListener("pointerdown",pointer);root.addEventListener("pointermove",e=>{if(e.pointerType==="mouse"||e.buttons)pointer(e);});
+ // Populate newly rendered charts without retaining decrypted models outside the DOM.
+ const init=()=>{for(const el of root.querySelectorAll("[data-chart-model]")){const out=el.querySelector("[data-chart-value]");if(out&&!out.textContent){const s=currentModel(el);if(s)show(el,s,s.points.length-1);}}};
+ new MutationObserver(records=>{if(records.some(r=>[...r.addedNodes].some(n=>n.nodeType===1&&(n.matches?.("[data-chart-model]")||n.querySelector?.("[data-chart-model]")))))init();}).observe(root,{childList:true,subtree:true});init();
+ root.addEventListener("keydown",e=>{if(e.key==="Escape"){const el=e.target.closest(".chart-expanded");if(el)el.querySelector("[data-chart-expand]")?.click();}});
+}
+export function capturedSeries(card,label,unit){
+ const points=new Map();
+ for(const r of Array.isArray(card.historyCaptures)?card.historyCaptures:[]){
+  const m=r.metrics?.find(m=>m.label===label);
+  if(Number.isSafeInteger(r.at)&&finite(m?.value))points.set(r.at,{at:r.at,n:m.value});
+ }
+ const series={label:label+" · captured snapshots",unit,kind:"sampled",points:[...points.values()].sort((a,b)=>a.at-b.at)};
+ return validateSeries(series);
+}
+export function snapshotAnalytics(card){
+ const metrics=card.metrics??[],out=[];
+ // Explicit numeric counters only. Never parse presentation text into historical measurements.
+ if(card.id.startsWith("connector-")||["github","action1","vercel","openrouter","cloudflare","cartesia","elevenlabs","groq","deepseek","dashboards"].includes(card.id)){
+  for(const m of metrics.filter(m=>finite(m.value)&&m.value>=0&&Number.isSafeInteger(m.value)&&!/percent|hours|age|score|rate|latency/i.test(m.label)).slice(0,6)){
+   const s=capturedSeries(card,m.label,"count");if(s)out.push(s);
+  }
+ }
+ return out;
+}

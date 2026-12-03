@@ -52,10 +52,10 @@ export function mergeSeries(previous,current){
   // Old seven-day Fitbit chart is superseded by the full daily series.
   if(current?.id?.startsWith("fitbit-")&&current.historySeries?.length&&s.label.includes("7 calendar days"))continue;
   const key=keyFor(s),entry=map.get(key)??{...s,points:new Map()};
-  for(const p of s.points){if(p.n!==null||!entry.points.has(p.at))entry.points.set(p.at,p.n);}
+  for(const p of s.points){if(p.n!==null||!entry.points.has(p.at))entry.points.set(p.at,{...p});}
   map.set(key,entry);
  }
- return [...map.values()].map(s=>({...s,points:[...s.points].sort((a,b)=>a[0]-b[0]).slice(-2000).map(([at,n])=>({at,n}))})).filter(s=>validateSeries(s,1)).slice(0,12);
+ return [...map.values()].map(s=>({...s,points:[...s.points].sort((a,b)=>a[0]-b[0]).slice(-2000).map(([at,p])=>({...p,at}))})).filter(s=>validateSeries(s,1)).slice(0,12);
 }
 const safeMetric=m=>m&&typeof m.label==="string"&&m.label.length<=100&&!/^(raw |source|provenance|rule|connection|observed|updated|reading age|measurement date|calendar coverage)/i.test(m.label)&&(finite(m.value)||typeof m.value==="string"&&m.value.length<=120);
 export function captureCard(card,at){

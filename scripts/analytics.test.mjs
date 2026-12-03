@@ -1,0 +1,11 @@
+import {test} from "node:test";
+import assert from "node:assert/strict";
+import {coverage,rangeAvailable,sliceRange,gapCount,nearestPoint,capturedSeries,wrapSeries} from "../site/analytics.mjs";
+import {validateSeries} from "../site/monitor-contract.mjs";
+import {mergeSeries} from "../site/history-nav.mjs";
+const t=Date.UTC(2026,10,1),h=3600000;
+const s={label:"Temperature",unit:"°C",kind:"hourly",points:[{at:t,n:20,lo:19,hi:21,samples:4},{at:t+h,n:21,lo:20,hi:22,samples:5},{at:t+3*h,n:22,lo:21,hi:23,samples:3}]};
+test("coverage and disabled unavailable periods",()=>{assert.equal(coverage(s).count,3);assert.equal(rangeAvailable(s,86400000),false);assert.equal(sliceRange(s,"90d"),null);assert.equal(sliceRange(s,"custom",t+h,t+3*h).points.length,2);assert.equal(gapCount(s),1);assert.equal(nearestPoint(s,t+2.8*h).n,22);});
+test("aggregate bounds and retained sample counts",()=>{assert.equal(validateSeries({...s,points:[{at:t,n:20,lo:22,hi:23},{at:t+h,n:21}]}),null);assert.deepEqual(mergeSeries({metrics:[{series:s}]},{metrics:[]})[0].points,s.points);});
+test("captured readings retain observation scope and do not coerce strings",()=>{const card={historyCaptures:[{at:t,metrics:[{label:"Inbox",value:0}]},{at:t+h,metrics:[{label:"Inbox",value:"4"}]},{at:t+2*h,metrics:[{label:"Inbox",value:7}]}]};assert.deepEqual(capturedSeries(card,"Inbox","count").points.map(p=>p.n),[0,7]);});
+test("escaped models and accessible inspection",()=>{const html=wrapSeries({...s,label:"<script>"},()=>"<svg/>");assert.match(html,/data-chart-point/);assert.match(html,/disabled/);assert.doesNotMatch(html,/<script>/);});
