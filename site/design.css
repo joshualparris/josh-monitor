@@ -125,3 +125,10 @@ body[data-layout=narrow] .filter-grid{grid-template-columns:minmax(0,1fr)}body[d
 .metric-help-button:hover,.metric-help-button:focus-visible{color:var(--fg)}
 .metric-tooltip{position:fixed;z-index:1000;width:min(19rem,calc(100vw - 16px));max-height:calc(100vh - 16px);overflow:auto;box-sizing:border-box;padding:10px 12px;background:var(--card);border:1px solid var(--mut);border-radius:8px;color:var(--fg);font-size:13px;font-weight:400;line-height:1.5;text-align:left;white-space:normal;overflow-wrap:anywhere;box-shadow:0 4px 16px #0003}
 .metric-tooltip[hidden]{display:none}
+
+/* Chart display preference is presentation only; samples and tables are unchanged. */
+.chart-settings{max-width:20rem}.chart-settings summary{cursor:pointer;font-weight:600}.chart-settings label{display:block;margin-top:.5rem}.chart-settings .sub{margin:.35rem 0;max-width:24ch}
+.chart-gap-bridge,.chart-all-points,.chart-note-connected,.chart-note-points{display:none}
+:root[data-chart-mode="connected"] .chart-gap-bridge,:root[data-chart-mode="connected"] .chart-note-connected{display:inline}
+:root[data-chart-mode="points"] .chart-all-points,:root[data-chart-mode="points"] .chart-note-points{display:inline}
+:root[data-chart-mode="points"] .chart-segment,:root[data-chart-mode="points"] .chart-isolated,:root[data-chart-mode="points"] .chart-gap-bridge,:root[data-chart-mode="points"] .chart-note-gaps,:root[data-chart-mode="connected"] .chart-note-gaps{display:none}

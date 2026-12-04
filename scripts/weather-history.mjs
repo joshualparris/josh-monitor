@@ -17,7 +17,7 @@ export async function updateWeatherArchive(previous,now=Date.now(),load=get){
  ];
  await Promise.all(groups.map(async ([group,host,params,fields,kind,stamp])=>{
  if(updated[group]===stamp&&fields.every(([id])=>series[id]?.some(p=>p.n!==null)))return;
- try{const body=await load(host,params),next=fields.map(([id,field])=>[id,parseWeather(body,kind,field,now)]);if(next.some(([,p])=>!p.some(x=>x.n!==null)))throw Error("Empty weather history");for(const [id,p] of next)series[id]=p;updated[group]=stamp;}catch{console.warn("Weather archive "+group+" refresh unavailable; preserving prior valid data.");}
+ try{const body=await load(host,params),next=fields.map(([id,field])=>[id,parseWeather(body,kind,field,now)]);if(next.some(([,p])=>!p.some(x=>x.n!==null)))throw Error("Empty weather history");for(const [id,p] of next){const byAt=new Map((series[id]??[]).map(v=>[v.at,v]));for(const v of p)if(v.n!==null||!byAt.has(v.at))byAt.set(v.at,v);const cutoff=kind==="daily"?now-5*366*day:now-50*day;series[id]=[...byAt.values()].filter(v=>v.at>=cutoff&&v.at<=now).sort((a,b)=>a.at-b.at).slice(-2000);}updated[group]=stamp;}catch{console.warn("Weather archive "+group+" refresh unavailable; preserving prior valid data.");}
  }));
  return {schema:1,location:"Narromine, NSW",updated,series};
 }

@@ -4,6 +4,8 @@ import {comparePeriods,comparisonText,gapAnnotations,annotationsHTML,targetContr
 const DAY=86400000;
 export const ranges=[["all","All recorded",null],["24h","24h",DAY],["7d","7d",7*DAY],["30d","30d",30*DAY],["90d","90d",90*DAY]];
 export const gapMs={hourly:3600000,daily:DAY,monthly:32*DAY,sampled:90*60000};
+export const seriesGap=s=>s.kind==="sampled"&&s.cadenceMs===900000?1350000:gapMs[s.kind];
+export function regularCoverage(s){if(!validateSeries(s,1))return null;const interval=s.kind==="sampled"&&s.cadenceMs===900000?900000:s.kind==="hourly"?3600000:s.kind==="daily"?DAY:null;if(!interval)return null;const first=Math.floor(s.points[0].at/interval),last=Math.floor(s.points.at(-1).at/interval),expected=last-first+1;const recorded=new Set(s.points.filter(p=>p.n!==null).map(p=>Math.floor(p.at/interval))).size;return {recorded,expected,percent:Math.round(100*recorded/expected)};}
 export const escapeHtml=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const fmt=new Intl.NumberFormat("en-AU",{maximumFractionDigits:2});
 const local=new Intl.DateTimeFormat("en-AU",{timeZone:"Australia/Sydney",dateStyle:"medium",timeStyle:"short"});
@@ -12,7 +14,7 @@ export const formatAt=(at,kind)=>kind==="daily"||kind==="monthly"?day.format(at)
 export function coverage(s){
  const valid=validateSeries(s,1);if(!valid)return null;
  const actual=valid.points.filter(p=>p.n!==null),first=actual[0].at,last=actual.at(-1).at;
- return {first,last,count:actual.length,missing:valid.points.length-actual.length,span:last-first,extent:Math.max(0,last-first)+(s.kind==="monthly"?0:gapMs[s.kind]||0)};
+ return {first,last,count:actual.length,missing:valid.points.length-actual.length,span:last-first,extent:Math.max(0,last-first)+(s.kind==="monthly"?0:seriesGap(s)||0)};
 }
 export function rangeAvailable(s,ms){const c=coverage(s);return c!==null&&c.count>=2&&(ms===null||c.extent>=ms);}
 export function sliceRange(s,range,start,end){
@@ -25,7 +27,7 @@ export function sliceRange(s,range,start,end){
 }
 export function gapCount(s){
  if(!validateSeries(s,1))return 0;
- return s.points.reduce((n,p,i)=>n+(p.n===null?1:0)+(i&&p.at-s.points[i-1].at>gapMs[s.kind]?1:0),0);
+ return s.points.reduce((n,p,i)=>n+(p.n===null?1:0)+(i&&p.at-s.points[i-1].at>seriesGap(s)?1:0),0);
 }
 export function nearestPoint(s,at){
  if(!validateSeries(s,1)||!Number.isFinite(at))return null;
@@ -40,13 +42,14 @@ export function rangeControls(s){
 export function chartInspection(s){
  const c=coverage(s);if(!c)return "";
  const sampleCounts=s.points.filter(p=>p.n!==null&&Number.isSafeInteger(p.samples)&&p.samples>0);
+ const regular=regularCoverage(s),completeness=regular?' · '+regular.recorded+'/'+regular.expected+' expected time slots ('+regular.percent+'% coverage)':"";
  const counts=sampleCounts.length===c.count?' · '+sampleCounts.reduce((n,p)=>n+p.samples,0)+' actual samples':'';
- return '<div class="chart-inspection"><label>Inspect point <input data-chart-point type="range" min="0" max="'+(s.points.length-1)+'" step="1" value="'+(s.points.length-1)+'" aria-label="Inspect '+escapeHtml(s.label)+' point"></label><output data-chart-value aria-live="polite"></output><p class="sub">'+c.count+' recorded points · '+gapCount(s)+' gap markers'+counts+' · '+escapeHtml(formatAt(c.first,s.kind))+' – '+escapeHtml(formatAt(c.last,s.kind))+'</p></div>';
+ return '<div class="chart-inspection"><label>Inspect point <input data-chart-point type="range" min="0" max="'+(s.points.length-1)+'" step="1" value="'+(s.points.length-1)+'" aria-label="Inspect '+escapeHtml(s.label)+' point"></label><output data-chart-value aria-live="polite"></output><p class="sub">'+c.count+' recorded points · '+gapCount(s)+' gap markers'+counts+completeness+' · '+escapeHtml(formatAt(c.first,s.kind))+' – '+escapeHtml(formatAt(c.last,s.kind))+'</p></div>';
 }
 export const DEFER_POINTS=200;
 export function wrapSeries(s,drawing){
  if(!validateSeries(s))return "";
- return '<section class="analytical-chart" data-chart-model="'+escapeHtml(JSON.stringify(s))+'">'+rangeControls(s)+'<div data-chart-drawing'+(s.points.length>DEFER_POINTS?' data-chart-deferred><p class="sub">Recorded chart: '+escapeHtml(s.label)+' · '+s.points.length+' bins</p><button type="button" data-load-chart>Show chart and data table</button>': '>'+drawing(s))+'</div>'+chartInspection(s)+'<p class="sub" data-period-comparison aria-live="polite">Select a fixed period to compare equivalent intervals.</p>'+targetControls(s)+'<div data-gap-annotations>'+annotationsHTML(gapAnnotations(s,gapMs[s.kind]),"Recorded gaps")+'</div></section>';
+ return '<section class="analytical-chart" data-chart-model="'+escapeHtml(JSON.stringify(s))+'">'+rangeControls(s)+'<div data-chart-drawing'+(s.points.length>DEFER_POINTS?' data-chart-deferred><p class="sub">Recorded chart: '+escapeHtml(s.label)+' · '+s.points.length+' bins</p><button type="button" data-load-chart>Show chart and data table</button>': '>'+drawing(s))+'</div>'+chartInspection(s)+'<p class="sub" data-period-comparison aria-live="polite">Select a fixed period to compare equivalent intervals.</p>'+targetControls(s)+'<div data-gap-annotations>'+annotationsHTML(gapAnnotations(s,seriesGap(s)),"Recorded gaps")+'</div></section>';
 }
 function currentModel(el){
  try{const s=JSON.parse(el.dataset.chartModel),range=el.querySelector("[data-chart-range]").value;
@@ -71,7 +74,7 @@ export function mountAnalytics(root,drawing){
   // Exact same timestamp and granularity only, inside the same unlocked scope and visible view.
   if(share)for(const other of root.querySelectorAll("[data-chart-model]")){if(other===el||other.closest("[hidden]")||!other.getClientRects().length||other.closest("[data-scope]")?.dataset.scope!==el.closest("[data-scope]")?.dataset.scope)continue;const os=currentModel(other);if(os?.kind===s.kind){const k=os.points.findIndex(q=>q.at===p.at&&q.n!==null);if(k>=0)show(other,os,k,false);}}
  };
- const refresh=el=>{const s=currentModel(el);const target=el.querySelector("[data-target-result]");if(target)target.textContent="Apply target again for this period.";const full=JSON.parse(el.dataset.chartModel),range=el.querySelector("[data-chart-range]").value,span=ranges.find(x=>x[0]===range)?.[2];const cmp=el.querySelector("[data-period-comparison]");if(cmp)cmp.textContent=span&&s?comparisonText(comparePeriods(full,span,s.points.at(-1).at)):"Select a fixed period to compare equivalent intervals.";const gaps=el.querySelector("[data-gap-annotations]");if(gaps)gaps.innerHTML=s?annotationsHTML(gapAnnotations(s,gapMs[s.kind]),"Recorded gaps"):"";for(const x of el.querySelectorAll("[data-chart-custom]"))x.hidden=el.querySelector("[data-chart-range]").value!=="custom";const area=el.querySelector("[data-chart-drawing]");area.removeAttribute("data-chart-deferred");observer?.unobserve(el);deferred.delete(el);area.innerHTML=s&&validateSeries(s)?drawing(s):s?'<p class="sub">One recorded point; no trend line.</p>':'<p class="sub">No recorded data for this period.</p>';el.querySelector(".chart-inspection")?.remove();if(s){el.insertAdjacentHTML("beforeend",chartInspection(s));show(el,s,s.points.length-1);} };
+ const refresh=el=>{const s=currentModel(el);const target=el.querySelector("[data-target-result]");if(target)target.textContent="Apply target again for this period.";const full=JSON.parse(el.dataset.chartModel),range=el.querySelector("[data-chart-range]").value,span=ranges.find(x=>x[0]===range)?.[2];const cmp=el.querySelector("[data-period-comparison]");if(cmp)cmp.textContent=span&&s?comparisonText(comparePeriods(full,span,s.points.at(-1).at)):"Select a fixed period to compare equivalent intervals.";const gaps=el.querySelector("[data-gap-annotations]");if(gaps)gaps.innerHTML=s?annotationsHTML(gapAnnotations(s,seriesGap(s)),"Recorded gaps"):"";for(const x of el.querySelectorAll("[data-chart-custom]"))x.hidden=el.querySelector("[data-chart-range]").value!=="custom";const area=el.querySelector("[data-chart-drawing]");area.removeAttribute("data-chart-deferred");observer?.unobserve(el);deferred.delete(el);area.innerHTML=s&&validateSeries(s)?drawing(s):s?'<p class="sub">One recorded point; no trend line.</p>':'<p class="sub">No recorded data for this period.</p>';el.querySelector(".chart-inspection")?.remove();if(s){el.insertAdjacentHTML("beforeend",chartInspection(s));show(el,s,s.points.length-1);} };
  root.addEventListener("change",e=>{const el=e.target.closest("[data-chart-model]");if(el&&e.target.matches("[data-chart-range],[data-chart-start],[data-chart-end]"))refresh(el);});
  root.addEventListener("input",e=>{if(e.target.matches("[data-issue-filter]")){const q=e.target.value.toLowerCase();for(const row of e.target.closest("details").querySelectorAll("[data-issue-row]"))row.hidden=!row.textContent.toLowerCase().includes(q);return;}const el=e.target.closest("[data-chart-model]");if(el&&e.target.matches("[data-chart-point]"))show(el,currentModel(el),Number(e.target.value),true);});
  root.addEventListener("click",e=>{const el=e.target.closest("[data-chart-model]");if(!el)return;const b=e.target.closest("button");if(b?.hasAttribute("data-load-chart")){materialize(el);const summary=el.querySelector(".chart-table summary");summary?.focus();return;}if(b?.hasAttribute("data-target-clear")){el.querySelector("[data-target-number]").value="";el.querySelector("[data-target-meaning]").value="";el.querySelector("[data-target-result]").textContent="Target cleared.";}if(b?.hasAttribute("data-target-set")){const inp=el.querySelector("[data-target-number]"),s=currentModel(el),t=targetValue(s,inp.value.trim()===""?NaN:Number(inp.value),el.querySelector("[data-target-meaning]").value);el.querySelector("[data-target-result]").textContent=t?("Personal reference: "+fmt.format(t.n)+" "+s.unit+" · "+t.meaning+" · last selected reading minus target: "+fmt.format(t.delta)+" "+s.unit):"Enter a valid number and meaning/source.";}if(b?.hasAttribute("data-chart-reset")){el.querySelector("[data-chart-range]").value="all";refresh(el);}if(b?.hasAttribute("data-chart-expand")){materialize(el);const expanded=el.classList.toggle("chart-expanded");b.setAttribute("aria-expanded",String(expanded));b.textContent=expanded?"Collapse":"Expand";} });

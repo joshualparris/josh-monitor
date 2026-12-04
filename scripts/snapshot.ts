@@ -4,7 +4,7 @@ import { execFileSync } from "node:child_process";
 import { runAll, rotated } from "./providers";
 import {getFitbitFeed} from "./fitbit-feed";
 import { probeDashboards } from "./dashboards";
-import {publicIds,uniqueCards,chartNumber} from "../site/monitor-contract.mjs";
+import {recordQuarterHour, captureCoverage, publicIds,uniqueCards,chartNumber} from "../site/monitor-contract.mjs";
 import { DubboFeedError, fetchDubboAirQuality, mergeDubboHistory, withDubboHealth, type DubboSeries } from "./dubbo-air-quality";
 import {fitbitCards} from "../site/presentation.mjs";
 import {archiveCards, sydneyDate} from "../site/history-nav.mjs";
@@ -195,21 +195,20 @@ const privateCards=archiveCards(uniqueCards(priv).map(r=>{const {error,...safe}=
 console.log("Historical archive retained for "+pub.length+" public and "+privateCards.length+" encrypted cards.");
 writeFileSync("site/data.json",JSON.stringify({generatedAt:publishedAt,results:pub},null,1));
 
-// Rolling history of the public numeric readings (one point per hour, last ~60 days).
+// Rolling public numeric history: at most one real capture per 15-minute slot, last 60 days.
 try {
   const prev = await previousFile("history.json");
   if (!Array.isArray(prev.points)) throw Error("Previous public history is invalid");
   const keys=["temp_c","humidity","aqi","burrendong_pct","windamere_pct","fire_incidents"];
-  const points: any[] = Array.isArray(prev.points) ? prev.points.filter(p=>p&&typeof p.t==="string"&&Number.isFinite(Date.parse(p.t))).map(p=>Object.fromEntries([["t",p.t],...keys.map(k=>[k,typeof p[k]==="number"&&Number.isFinite(p[k])?p[k]:null])])) : [];
-  const last = points[points.length - 1];
-  if (!last || Date.now() - new Date(last.t).getTime() > 55 * 60_000) {
+  let points: any[] = Array.isArray(prev.points) ? prev.points.filter(p=>p&&typeof p.t==="string"&&Number.isFinite(Date.parse(p.t))).map(p=>Object.fromEntries([["t",p.t],...keys.map(k=>[k,typeof p[k]==="number"&&Number.isFinite(p[k])?p[k]:null])])) : [];
+  {
     const pick=(id:string,label:string)=>{const r=pub.find(r=>r.id===id);return r&&(r.status==="ok"||r.status==="warn")?chartNumber(r.metrics.find(m=>m.label===label)):null;};
-    points.push({
-      t: new Date().toISOString(),
+    points = recordQuarterHour(points, {
+      t: publishedAt,
       temp_c: pick("weather", "Temperature"), humidity: pick("weather", "Humidity"), aqi: pick("air", "US AQI"),
       burrendong_pct: pick("waternsw", "Burrendong"), windamere_pct: pick("waternsw", "Windamere"),
       fire_incidents: pick("fire", "Major incidents in NSW"),
-    });
+    }, Date.parse(publishedAt));
   }
   const observedSeed = JSON.parse(readFileSync(new URL("./dubbo-observations.json", import.meta.url), "utf8"));
   const [weatherArchive,environmentArchive,observedArchive,iviArchive]=await Promise.all([
@@ -248,8 +247,9 @@ try {
       monthlyVolume(environmentArchive.series[dam + "-volume"] ?? [], Date.now())
     );
   }
-  writeFileSync("site/history.json", JSON.stringify({ points: points.slice(-1500),weatherArchive,environmentArchive,observedArchive,iviArchive }));
-  console.log("Environmental archive coverage: "+Object.entries(environmentArchive.series).map(([k,v])=>k+"="+v.length).join(", "));
+  writeFileSync("site/history.json", JSON.stringify({ points,weatherArchive,environmentArchive,observedArchive,iviArchive }));
+  console.log("Public 15-minute capture coverage (last 24 completed hours): "+keys.map(k=>k+"="+captureCoverage(points,k,Date.parse(publishedAt)).recorded+"/96").join(", "));
+   console.log("Environmental archive coverage: "+Object.entries(environmentArchive.series).map(([k,v])=>k+"="+v.length).join(", "));
   console.log("Public weather history: daily archive "+(weatherArchive.series["daily-mean"]?.length??0)+" days; recent hourly "+(weatherArchive.series["recent-hour-temp"]?.length??0)+" points.");
 } catch (e) { throw new Error("Public history could not be carried forward; keeping the previous deployment", { cause: e }); }
 

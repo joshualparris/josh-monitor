@@ -27,6 +27,12 @@ try{
  assert.equal(await page.locator("#overview-content .skeleton").count(),0);
  assert.equal(await page.getByLabel("Monitor passcode").count(),1);
  const weather=page.locator('[data-card-id="history-temp_c"]');await weather.waitFor();await page.locator("#history-period").selectOption("day");await page.locator("#history-prev").click();assert.ok(await weather.locator(".card-history").isVisible());assert.match(await weather.locator(".card-history").innerText(),/recent weather-model estimate|ERA5 hourly estimate/);await page.locator("#history-period").selectOption("year");await page.locator("#history-prev").click();assert.match(await weather.locator(".card-history").innerText(),/ERA5 daily/);await page.locator("#history-latest").click();assert.ok(await weather.locator(".card-live").isVisible());
+ await page.locator("#chart-settings summary").click();
+ for(const mode of ["connected","points","gaps"]){await page.locator("#chart-mode").selectOption(mode);assert.equal(await page.evaluate(()=>document.documentElement.dataset.chartMode),mode);assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem("monitor-ui-v1")).chartMode),mode);}
+ await page.locator("#chart-settings summary").click();
+ await page.evaluate(()=>document.body.dispatchEvent(new PointerEvent("pointerout",{bubbles:true})));
+ assert.match(await weather.textContent(),/Monitor capture coverage/);
+
  {const card=page.locator('[data-card-id="history-fire_incidents"]');await card.locator(".analytical-chart").first().scrollIntoViewIfNeeded();assert.match(await card.textContent(), /archived Narromine LGA snapshots/);}
  {const card=page.locator('[data-card-id="history-burrendong_pct"]');await card.locator(".analytical-chart").first().scrollIntoViewIfNeeded();assert.match(await card.textContent(), /monthly mean of available BOM daily volumes/);}
  {const card=page.locator('[data-card-id="history-windamere_pct"]');await card.locator(".analytical-chart").first().scrollIntoViewIfNeeded();assert.match(await card.textContent(), /monthly mean of available BOM daily volumes/);}
@@ -40,6 +46,6 @@ try{
  assert.match(await jobs.textContent(), /three-month moving average/);
  assert.match(await jobs.textContent(), /May 2010 = 100/);
  assert.equal(moduleRequests,0,"Published page must not fetch independently cached JS modules");
- assert.equal(errors.length,0,"Published page has JavaScript errors");
+ assert.equal(errors.length,0,"Published page has JavaScript errors: "+JSON.stringify(errors));
  console.log("Hosted browser verified exact revision, real public cards, navigation, private lock and zero independent module requests.");
 }finally{await browser.close();}

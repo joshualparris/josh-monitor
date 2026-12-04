@@ -49,3 +49,23 @@ export function normalizeTimedRows(rows,key,unit,kind,label,timeKey="t"){
  points.sort((a,b)=>a.at-b.at);return validateSeries({unit,kind,label,points:points.slice(-1500)});
 }
 export function partitionCards(publicCards,privateCards){const pub=uniqueCards(publicCards),ids=new Set(pub.map(c=>c.id));return {pub,priv:uniqueCards(privateCards).filter(c=>!ids.has(c.id))};}
+
+export const QUARTER_MS=15*60000;
+// Raw archive stays at 60 days. Preserve timestamps; never synthesize a missing slot.
+export function recordQuarterHour(rows,sample,now=Date.now()){
+ const valid=(Array.isArray(rows)?rows:[]).filter(p=>p&&Number.isFinite(instant(p.t))&&instant(p.t)>=now-60*86400000&&instant(p.t)<=now+120000).sort((a,b)=>instant(a.t)-instant(b.t));
+ const at=instant(sample?.t);if(Number.isFinite(at)&&at<=now+120000&&at>=now-60*86400000&&!valid.some(p=>Math.floor(instant(p.t)/QUARTER_MS)===Math.floor(at/QUARTER_MS)))valid.push(sample);
+ return valid.sort((a,b)=>instant(a.t)-instant(b.t)).slice(-5760);
+}
+export function captureCoverage(rows,key,now=Date.now()){
+ const last=Math.floor(now/QUARTER_MS)-1,first=last-95;
+ const slots=new Set();for(const row of Array.isArray(rows)?rows:[]){const at=instant(row?.t),slot=Math.floor(at/QUARTER_MS);if(slot>=first&&slot<=last&&finite(row[key]))slots.add(slot);}
+ return {recorded:slots.size,expected:96,percent:Math.round(100*slots.size/96)};
+}
+export function publicHistorySeries(rows,key,unit,label,now=Date.now()){
+ const cut=now-14*86400000,older=new Map(),recent=[];
+ for(const p of (Array.isArray(rows)?rows:[]).slice().sort((a,b)=>instant(a?.t)-instant(b?.t))){const at=instant(p?.t);if(!Number.isFinite(at)||at<now-60*86400000||at>now+120000)continue;if(at>=cut)recent.push(p);else {const h=Math.floor(at/3600000);if(!older.has(h)||finite(p[key]))older.set(h,p);}}
+ const short=normalizeTimedRows(recent,key,unit,"sampled",label+" · Monitor samples (recent 15-minute target)");
+ const long=normalizeTimedRows([...older.values()],key,unit,"sampled",label+" · Older monitor samples (hourly display)");
+ return [...(short?[{...short,cadenceMs:QUARTER_MS}]:[]),...(long?[long]:[])];
+}

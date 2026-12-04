@@ -1,7 +1,7 @@
 name: snapshot
 on:
-  # Avoid the common quarter-hour runner surge while retaining 15-minute snapshots.
-  schedule: [{cron: "7,22,37,52 * * * *"}]
+  # Shift off the previous minute offsets; GitHub schedules remain best effort.
+  schedule: [{cron: "11,26,41,56 * * * *"}]
   workflow_dispatch:
   push:
     branches: [main]

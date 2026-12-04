@@ -16,9 +16,9 @@ export function matchCard(c,filters,now=Date.now()){
  const text=[c.name,c.group,sourceName(c),...(c.metrics??[]).map(m=>m.label)].join(" ").toLocaleLowerCase();
  return (!q||text.includes(q))&&(!filters.status||st===filters.status)&&(!filters.source||sourceName(c)===filters.source)&&(!filters.freshness||(filters.freshness==="overdue"?["stale","delayed"].includes(st):filters.freshness==="unknown"? !Number.isFinite(instant(c.observedAt??c.sourcePublishedAt??c.collectedAt)):!["stale","delayed","unavailable","unknown","down","disabled","unconfigured"].includes(st)&&Number.isFinite(instant(c.observedAt??c.sourcePublishedAt??c.collectedAt)))) ;
 }
-export const defaultPrefs={theme:"system",density:"comfortable",pins:[],hidden:[],hideLow:false};
+export const defaultPrefs={theme:"system",density:"comfortable",pins:[],hidden:[],hideLow:false,chartMode:"gaps"};
 export function cleanPrefs(p){
- return {theme:["light","dark","system"].includes(p?.theme)?p.theme:"system",density:p?.density==="compact"?"compact":"comfortable",pins:Array.isArray(p?.pins)?[...new Set(p.pins.filter(x=>publicIds.has(x)))]:[],hidden:Array.isArray(p?.hidden)?[...new Set(p.hidden.filter(x=>publicIds.has(x)))]:[],hideLow:p?.hideLow===true};
+ return {theme:["light","dark","system"].includes(p?.theme)?p.theme:"system",density:p?.density==="compact"?"compact":"comfortable",pins:Array.isArray(p?.pins)?[...new Set(p.pins.filter(x=>publicIds.has(x)))]:[],hidden:Array.isArray(p?.hidden)?[...new Set(p.hidden.filter(x=>publicIds.has(x)))]:[],hideLow:p?.hideLow===true,chartMode:["gaps","connected","points"].includes(p?.chartMode)?p.chartMode:"gaps"};
 }
 export function dayStamp(s){if(typeof s!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(s))return null;const t=Date.parse(s+"T00:00:00Z");return Number.isFinite(t)&&new Date(t).toISOString().slice(0,10)===s?t:null;}
 export function calendarCoverage(days,key,end,valid,convert=v=>v,window=7){
