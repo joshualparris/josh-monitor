@@ -125,3 +125,7 @@ First implement P0 with tests, then navigation/design tokens, then an ECharts pr
 ## Owner correction — 2026-12-03
 
 The Inkbird measures the office, not the bedroom. All card titles, overview mockups and future climate analysis must say office temperature / office humidity. Do not treat office climate as the sleeping environment or correlate it as bedroom exposure. The sensor feed itself is unchanged.
+
+## Follow-up presentation audit (4 December)
+
+[Updated standards-based UX audit](VISUAL_UX_REAUDIT_2026-12-04.md): provisional 78/100 on the original rubric, not owner acceptance. Consolidation of repeated historical guidance accompanies the audit; further refinements remain within this checklist. No checkboxes are changed by this heuristic score.
