@@ -1,7 +1,7 @@
 name: Dashboard readability browser checks
 on:
   push:
-    branches: [chatgpt/monitor-readability-2026-12-03, chatgpt/monitor-p0-2026-12-03, chatgpt/monitor-p1-2026-12-03, chatgpt/monitor-attention-2026-12-03, chatgpt/monitor-startup-2026-12-03, chatgpt/monitor-history-2026-12-03, chatgpt/monitor-weather-history-2026-12-03, chatgpt/monitor-analytics-2026-12-03, chatgpt/monitor-environment-history-2026-12-03, chatgpt/monitor-quality-2026-12-03]
+    branches: [chatgpt/monitor-readability-2026-12-03, chatgpt/monitor-p0-2026-12-03, chatgpt/monitor-p1-2026-12-03, chatgpt/monitor-attention-2026-12-03, chatgpt/monitor-startup-2026-12-03, chatgpt/monitor-history-2026-12-03, chatgpt/monitor-weather-history-2026-12-03, chatgpt/monitor-analytics-2026-12-03, chatgpt/monitor-environment-history-2026-12-03, chatgpt/monitor-quality-2026-12-03, chatgpt/monitor-calm-ux-2026-12-04]
 permissions:
   contents: read
 jobs:

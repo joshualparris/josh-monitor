@@ -1,7 +1,7 @@
 name: Monitor cross-browser quality
 on:
   push:
-    branches: [main]
+    branches: [main, chatgpt/monitor-calm-ux-2026-12-04]
     paths: ['site/**','scripts/check-quality-browser.mjs','.github/workflows/cross-browser-quality.yml']
   pull_request:
     branches: [main]

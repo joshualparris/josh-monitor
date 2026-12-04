@@ -26,17 +26,17 @@ try{
  assert.ok(await page.locator('[data-card-id="weather"]').count(),"Real public weather card must render");
  assert.equal(await page.locator("#overview-content .skeleton").count(),0);
  assert.equal(await page.getByLabel("Monitor passcode").count(),1);
- const weather=page.locator('[data-card-id="history-temp_c"]');await weather.waitFor();await page.locator("#history-period").selectOption("day");await page.locator("#history-prev").click();assert.ok(await weather.locator(".card-history").isVisible());assert.match(await weather.locator(".card-history").innerText(),/recent weather-model estimate|ERA5 hourly estimate/);await page.locator("#history-period").selectOption("year");await page.locator("#history-prev").click();assert.match(await weather.locator(".card-history").innerText(),/ERA5 daily/);await page.locator("#history-latest").click();assert.ok(await weather.locator(".card-live").isVisible());
- {const card=page.locator('[data-card-id="history-fire_incidents"]');await card.locator(".analytical-chart").first().scrollIntoViewIfNeeded();assert.match(await card.textContent(), /archived Narromine LGA snapshots/);}
- {const card=page.locator('[data-card-id="history-burrendong_pct"]');await card.locator(".analytical-chart").first().scrollIntoViewIfNeeded();assert.match(await card.textContent(), /monthly mean of available BOM daily volumes/);}
- {const card=page.locator('[data-card-id="history-windamere_pct"]');await card.locator(".analytical-chart").first().scrollIntoViewIfNeeded();assert.match(await card.textContent(), /monthly mean of available BOM daily volumes/);}
+ await page.locator("#section-nav button[data-view=all]").click();const weather=page.locator('[data-card-id="history-temp_c"]');await weather.waitFor();await page.locator("#history-period").selectOption("day");await page.locator("#history-prev").click();assert.ok(await weather.locator(".card-history").isVisible());assert.match(await weather.locator(".card-history").innerText(),/recent weather-model estimate|ERA5 hourly estimate/);await page.locator("#history-period").selectOption("year");await page.locator("#history-prev").click();assert.match(await weather.locator(".card-history").innerText(),/ERA5 daily/);await page.locator("#history-latest").click();assert.ok(await weather.locator(".card-live").isVisible());
+ {const card=page.locator('[data-card-id="history-fire_incidents"]');assert.match(await card.textContent(), /archived Narromine LGA snapshots/);}
+ {const card=page.locator('[data-card-id="history-burrendong_pct"]');assert.match(await card.textContent(), /monthly mean of available BOM daily volumes/);}
+ {const card=page.locator('[data-card-id="history-windamere_pct"]');assert.match(await card.textContent(), /monthly mean of available BOM daily volumes/);}
  for (const [key, pattern] of [["dubbo_air", /Dubbo observed PM2.5/], ["dubbo_temp", /Dubbo Airport observed maximum temperature/], ["dubbo_rain", /Dubbo Airport observed rainfall/]]) {
   const card = page.locator('[data-card-id="history-' + key + '"]');
-  for (const chart of await card.locator(".analytical-chart").all()) await chart.scrollIntoViewIfNeeded();
+  
   assert.match(await card.textContent(), pattern);
  }
  const jobs = page.locator('[data-card-id="history-dubbo_ivi"]');
- for (const chart of await jobs.locator(".analytical-chart").all()) await chart.scrollIntoViewIfNeeded();
+ 
  assert.match(await jobs.textContent(), /three-month moving average/);
  assert.match(await jobs.textContent(), /May 2010 = 100/);
  assert.equal(moduleRequests,0,"Published page must not fetch independently cached JS modules");
