@@ -1,0 +1,3 @@
+# Reading explanations
+
+Metric help is static and source-aware. Hover a reading or its information icon, focus the icon, or tap it; Escape dismisses. Unknown definitions say so rather than guessing. The data-estate source is JoshDashboard2 processed/dashboard_summary.json: dominance is a producer score out of 100 and is shown separately from largest_source_share. The formula is not present in the available producer repository. The three estate scores are displayed as scores in JoshHub, not completion percentages. Both apps use the same glossary text. No collection or private data storage changes.

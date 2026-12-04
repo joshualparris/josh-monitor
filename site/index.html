@@ -25,7 +25,9 @@ import {renderGroups,renderCard,esc,lineChart,drawSeries,ageLabel,statusOf,timeD
 import {mountAnalytics} from "./analytics.mjs";
 import {estateLabels,estatePage,estateTable} from "./quality.mjs";
 import {endpointSeries} from "./endpoint-history.mjs";
+import {mountMetricHelp} from "./metric-help.mjs";
 mountAnalytics(document,drawSeries);
+mountMetricHelp(document);
 // WebKit zoom fallback: measure the actual layout box, not visual viewport or screen pixels.
 const updateLayout=()=>{const width=document.body.clientWidth,layout=width<=380?"narrow":width<=760?"compact":width<=1100?"medium":"wide";if(document.body.dataset.layout!==layout)document.body.dataset.layout=layout;};
 let layoutFrame=0;const scheduleLayout=()=>{if(!layoutFrame)layoutFrame=requestAnimationFrame(()=>{layoutFrame=0;updateLayout();});};
@@ -253,7 +255,7 @@ function initHistory(){
   changeTime(step?shiftSelection(selectedTime,Number(step)):selection());
   const replacement=step?el?.querySelector('[data-history-step="'+step+'"]'):el?.querySelector("[data-history-open],[data-estate-history]");replacement?.focus({preventScroll:true});
  });
- document.addEventListener("change",e=>{if(!e.target.matches("[data-capture-select]"))return;const el=e.target.closest(".monitor-card"),c=el?allViewCards().find(x=>x.id===el.dataset.cardId):scope().priv.find(x=>x.id==="dashboards");if(!c)return;const h=historicalView(c,selectedTime),r=h?.captures[Number(e.target.value)];e.target.closest(".history-captures").querySelector("[data-capture-body]").innerHTML=renderCapture(r);});
+ document.addEventListener("change",e=>{if(!e.target.matches("[data-capture-select]"))return;const el=e.target.closest(".monitor-card"),c=el?allViewCards().find(x=>x.id===el.dataset.cardId):scope().priv.find(x=>x.id==="dashboards");if(!c)return;const h=historicalView(c,selectedTime),r=h?.captures[Number(e.target.value)];e.target.closest(".history-captures").querySelector("[data-capture-body]").innerHTML=renderCapture(r,c.id);});
 }
 
 initPresentation();mountLock();byId("refresh").onclick=refresh;
