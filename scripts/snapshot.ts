@@ -3,6 +3,7 @@ import { webcrypto as c } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { runAll, rotated } from "./providers";
 import {getFitbitFeed} from "./fitbit-feed";
+import {parkrunCards} from "./parkrun-feed";
 import { probeDashboards } from "./dashboards";
 import {recordQuarterHour, captureCoverage, publicIds,uniqueCards,chartNumber} from "../site/monitor-contract.mjs";
 import { DubboFeedError, fetchDubboAirQuality, mergeDubboHistory, withDubboHealth, type DubboSeries } from "./dubbo-air-quality";
@@ -172,6 +173,7 @@ if(dash)console.log(dash.summary);
 // Existing upstream feed is fetched only in the snapshot job; health metrics are encrypted.
 const fitbitData=(await getFitbitFeed())?.body??null;
 priv.push(...fitbitCards(fitbitData));
+priv.push(...await parkrunCards());
 const publishedAt=new Date().toISOString();
 // Preserve history from the last successfully published same-scope snapshot.
 // A failed read/decrypt aborts publication rather than silently erasing the archive.
