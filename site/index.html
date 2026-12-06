@@ -38,12 +38,30 @@ import {sections,sectionOf,matchCard,cleanPrefs,defaultPrefs,sourceName,stateIco
 import {selection,windowFor,shiftSelection,sydneyDate,sydneyHour,historicalView} from "./history-nav.mjs";
 import {weatherSeries} from "./weather-history.mjs";
 import {environmentSeries,sourceInfo} from "./environment-history.mjs";
+import {deviceCards,DEVICES} from "./device-cards.mjs";
 const G=["Health","Environment","AI","Voice","Maps","Edge","Personal","Fleet","Code","Hosting"];
 
 const fmt=new Intl.DateTimeFormat("en-AU",{timeZone:"Australia/Sydney",dateStyle:"medium",timeStyle:"short"});
 const dayFmt=new Intl.DateTimeFormat("en-CA",{timeZone:"Australia/Sydney",year:"numeric",month:"2-digit",day:"2-digit"});
 const byId=id=>document.getElementById(id);
 const showDate=v=>Number.isFinite(instant(v))?fmt.format(instant(v))+" Sydney":"Not reported";
+const WAREHOUSE="https://joshhub-gold.vercel.app/api/warehouse";
+const readUrl=async url=>{const r=await fetch(url,{cache:"no-store",signal:AbortSignal.timeout(15000)});if(!r.ok)throw Error("HTTP "+r.status);return r.json();};
+// Device telemetry: a snapshot per provider plus a 24h series for each reading it reports.
+async function readDevices(){
+ const snaps={},hist={};
+ await Promise.all(Object.keys(DEVICES).map(async p=>{
+  try{snaps[p]=await readUrl(WAREHOUSE+"/latest?provider="+encodeURIComponent(p));}catch{}
+ }));
+ for(const p of Object.keys(DEVICES)){
+  const readings=snaps[p]?.data?.readings??{},series={};
+  await Promise.all(Object.keys(readings).map(async k=>{
+   try{const h=await readUrl(WAREHOUSE+"/history?provider="+encodeURIComponent(p)+"&parameter="+encodeURIComponent(k)+"&range=24h");series[k]=h?.points??h?.rows??[];}catch{}
+  }));
+  hist[p]=series;
+ }
+ return {snaps,hist};
+}
 const read=async url=>{const r=await fetch(url+"?"+Date.now(),{cache:"no-store",signal:AbortSignal.timeout(15000)});if(!r.ok)throw Error("HTTP "+r.status);return r.json();};
 let publicCards=[],privateCards=[],enc=null,unlocked=false,revision=0,busy=false,lastCheck=0,nextCheck=0,publication=null,notice="",publicFailed=false,privateFailed=false,historyFailed=false;
 let historyData=null,historyCards=[];
@@ -92,7 +110,8 @@ async function refresh(){
  if(busy)return;busy=true;byId("refresh").disabled=true;renderOverview();
  try{const results=await Promise.allSettled([read("data.json"),read("private.json"),read("history.json")]);
  const [p,q,g]=results;
- publicFailed=p.status!=="fulfilled"||!Array.isArray(p.value?.results);if(!publicFailed){const changed=publication!==p.value.generatedAt||!publicCards.length;publication=p.value.generatedAt;publicCards=uniqueCards(p.value.results).filter(c=>publicIds.has(c.id));if(changed){if(historyData)renderHistory();renderPublic();if(unlocked)renderPrivate();}}
+ publicFailed=p.status!=="fulfilled"||!Array.isArray(p.value?.results);if(!publicFailed){const changed=publication!==p.value.generatedAt||!publicCards.length;publication=p.value.generatedAt;publicCards=uniqueCards(p.value.results).filter(c=>publicIds.has(c.id));
+  try{const d=await readDevices();const dc=deviceCards(d.snaps,d.hist,Date.now());publicCards=uniqueCards([...publicCards,...dc]);}catch{}if(changed){if(historyData)renderHistory();renderPublic();if(unlocked)renderPrivate();}}
  privateFailed=q.status!=="fulfilled"||typeof q.value?.data!=="string";if(!privateFailed){const changed=enc&&enc.data!==q.value.data;enc=q.value;if(changed){revision++;if(unlocked){notice="New encrypted snapshot available; unlock again.";mountLock();}}}
  historyFailed=g.status!=="fulfilled"||!Array.isArray(g.value?.points);if(!historyFailed){const changed=!historyData||JSON.stringify(historyData)!==JSON.stringify(g.value);historyData=g.value;if(changed){renderHistory();renderPublic();}}
  }catch{notice="Refresh could not render all sources; previously verified readings may remain.";}finally{busy=false;lastCheck=Date.now();nextCheck=lastCheck+INTERVAL;byId("refresh").disabled=false;renderOverview();applyView();if(!lastDeepLink&&location.hash.startsWith("#card-")){lastDeepLink=true;jumpToCard(location.hash);}}
