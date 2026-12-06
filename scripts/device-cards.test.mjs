@@ -14,7 +14,7 @@ test("builds a card from a snapshot with labelled values and units", () => {
   const card = deviceCard("jpdesktop", snap("2026-12-06T04:39:00Z", { cpu_temp_c: 52.5, cpu_util_pct: 12 }), {}, now);
   assert.equal(card.id, "device-jpdesktop");
   assert.equal(card.name, "JPARRISDESKTOP");
-  assert.equal(card.group, "Computers");
+  assert.equal(card.group, "Fleet");
   assert.equal(card.state, "ok");
   assert.deepEqual(card.metrics.map((m) => m.label), ["CPU temperature", "CPU utilisation"]);
   assert.equal(card.metrics[0].value, "52.5 °C");

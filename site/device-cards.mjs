@@ -89,7 +89,7 @@ export function deviceCard(provider, latest, history = {}, now = Date.now()) {
   return {
     id: `device-${provider}`,
     name: DEVICES[provider] ?? data.device ?? provider,
-    group: "Computers",
+    group: "Fleet",
     state,
     observedAt: new Date(observed).toISOString(),
     publishedAt: latest.fetched_at ?? latest.fetchedAt ?? new Date(now).toISOString(),
