@@ -1,12 +1,12 @@
 name: health-zip
-# Daily: download the link-shared Health Connect zip from Drive, compute the Body and Sleep-history cards,
+# Daily: download the Health Connect zip (signed in via service account when configured) from Drive, compute the Body and Sleep-history cards,
 # and store them in the MONITOR_AUTO_JSON secret (shown encrypted in the private panel).
 on:
   schedule: [{cron: "40 18 * * *"}]   # ~05:40 Sydney, after the daily sync
   workflow_dispatch:
   push:
     branches: [main]
-    paths: [scripts/health_zip.py, .github/workflows/health-zip.yml]
+    paths: [scripts/health_zip.py, scripts/drive_download.py, .github/workflows/health-zip.yml]
 permissions: {contents: read}
 env:
   FILE_ID: 18osnmfXVkygdk8-7Q4P2cD1fdyQifpef
@@ -16,8 +16,16 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Download export
+        env:
+          GOOGLE_SA_JSON: ${{ secrets.GOOGLE_SA_JSON }}
         run: |
-          curl -sL -o hc.zip "https://drive.usercontent.google.com/download?id=$FILE_ID&export=download&confirm=t"
+          # Prefer a signed-in download (lets the Drive file stay Restricted); fall back to the public link.
+          if [ -n "$GOOGLE_SA_JSON" ]; then
+            pip install -q cryptography && python3 scripts/drive_download.py "$FILE_ID" hc.zip
+          else
+            echo "::warning::GOOGLE_SA_JSON not set; using the public Drive link. Add the secret, then restrict the file."
+            curl -sL -o hc.zip "https://drive.usercontent.google.com/download?id=$FILE_ID&export=download&confirm=t"
+          fi
           size=$(stat -c %s hc.zip); echo "zip bytes: $size"
           [ "$size" -gt 50000000 ] || { echo "download too small (quota or access problem)"; exit 1; }
           unzip -q -o hc.zip health_connect_export.db
